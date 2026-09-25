@@ -83,6 +83,22 @@ class PlayerProfile:
         """Generic attribute lookup by name (personality / decision use)."""
         return float(getattr(self, attr))
 
+    @staticmethod
+    def attribute_keys() -> "tuple[str, ...]":
+        """All §13 attribute keys (for cloning / degradation passes)."""
+        return (
+            "acceleration", "sprint_speed", "agility", "balance", "strength",
+            "stamina", "jumping", "recovery",
+            "first_touch", "passing", "crossing", "finishing", "ball_striking",
+            "dribbling", "weak_foot", "tackling", "heading",
+            "composure", "anticipation", "positioning", "vision",
+            "decision_speed", "risk_tolerance", "concentration", "aggression",
+            "creativity", "discipline",
+            "passing_risk", "dribbling_tendency", "shooting_tendency",
+            "pressing_intensity", "defensive_aggression",
+            "positional_discipline", "preferred_foot",
+        )
+
 
 def max_turn_rate(profile: PlayerProfile, speed: float) -> float:
     if speed <= 0.05:

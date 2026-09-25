@@ -246,6 +246,54 @@ deflection, possession)**.
   goalkeeping, match rules, crowd, weather, render, engine gate, packaging).
   **428 collected, 364 passed, 64 skipped, 0 failures.**
 
+## 12. Phase 4 delivered (team AI + fatigue + shot/aerial knowledge)
+
+Follow-up audit flagged three real gaps: no physiological fatigue, no team
+intelligence, and shot speeds/spin not annotated to sources. All three are
+now closed test-first, research-first (see
+`docs/GAME_INTELLIGENCE_RESEARCH.md`).
+
+- **Fatigue** (`disko/fatigue.py`): two-bucket physiology per the literature
+  — transient (ATP-PCr) fast-fill/fast-recover + chronic (glycogen/fluid)
+  slow-accumulate. Progressive and threshold-free by construction (FAT-002);
+  losses capped inside published ranges (sprint ~−3% post-match, transient
+  high-intensity ~−12% in the worst 5-min window), so no player ever stops.
+  Informs top speed, acceleration, agility, reaction latency, decision
+  sharpness (the `decision_penalty` route into `DecisionEngine`).
+- **Team AI** (`disko/phase.py`, `disko/tactics.py`): the §22 phase machine
+  (build-up/progression/final-third/loss-of-possession/counterpress/
+  defensive-transition/low-block/high-press/counterattack/set-piece) with
+  research-grounded windows — counterpress ~5 s, counterattack 8–12 s,
+  defensive transition ~12 s — and observed pressing triggers (back pass,
+  bad touch, facing own goal, isolated/slow pass, touchline). Formations
+  (7 systems) as starting structures with dynamic possession shape,
+  25–35 m compactness, and width (TEAM-TAC-001..004).
+- **Goalkeeper / match law** (`disko/goalkeeper.py`, `disko/referee.py`,
+  `disko/match.py`): threat-geometry positioning, parry saves that reverse
+  rather than delete the ball, rebound re-entry (GK-001..003), offside as
+  geometry from the second-last-defender line (OFFSIDE-001), fouls as event
+  classification not collision magnitude (FOUL-001), and late-game context
+  from score+minute (CONTEXT-001).
+- **Shot & curve knowledge** (`disko/shot_knowledge.py`): velocities
+  annotated to published kick studies (instep 27.9, side-foot 26.9,
+  inside-foot ~20 m/s; trained vs novice 21.7 vs 15.8 m/s), spin rev-derived
+  (finesse 7 rev/s, lofted 4 rev/s) and fed through the SAME Magnus law as
+  `disko.ball`, reproducing ~3 m of bend over 22 m — consistent with the Asai
+  wind-tunnel figure (26 m/s, 8 rev/s → ~4 m/s lateral).
+- **Aerial play** (`disko/aerial.py`): arrival windows computed by integrating
+  the real ball, volley/header contact quality from the trap-vs-first-time
+  timing trade-off (a ball inside the 0.35 s reaction window forces a trap),
+  contested-header resolution, and cross delivery archetypes (front/far/
+  pull-back with spin).
+- **Tests**: 40 new implementation tests (`test_phase4_*.py`) plus every
+  remaining football serving contract auto-activated — `Fatigue`,
+  `Tactics.*` (7), `Goalkeeper.*` (3), `MatchRules.*` (3), `Difficulty`,
+  `Match.full_match_flow`. **468 collected, 421 passed, 47 skipped,
+  0 failures.** Remaining skips are non-simulation presentation/platform
+  domains (crowd, render, weather, audio, pitch seam, engine gate,
+  packaging, perf probes), the SimLab batch harness, and 4 Windows-host-only
+  env checks.
+
 ## 6. Verdict
 
 **Cohesive?** Yes — one deterministic, documented contract model, one data

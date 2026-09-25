@@ -162,6 +162,14 @@ condition (§62): *"a minimal physically coherent football scene exists."*
 | `disko/decision.py` | utility + personality-driven decisions, risk/reason (Phase 3) |
 | `disko/offball.py` | support, checking, run-behind, drag-clear, width/depth (Phase 3) |
 | `disko/defending.py` | threat angle, contain, double-chase, line-step (Phase 3) |
+| `disko/fatigue.py` | two-bucket physiology: transient (ATP-PCr) + chronic (glycogen) (Phase 4) |
+| `disko/phase.py` | §22 phase machine — build-up…counterattack + press/recover windows (Phase 4) |
+| `disko/tactics.py` | formations, dynamic possession shape, compactness, width (Phase 4) |
+| `disko/goalkeeper.py` | threat-geometry positioning, parry saves, rebounds (Phase 4) |
+| `disko/referee.py` | offside geometry + context-based foul/sanction classification (Phase 4) |
+| `disko/match.py` | match clock, halves + added time, late-game context (Phase 4) |
+| `disko/shot_knowledge.py` | source-annotated shot speeds + rev-derived spin/curve (Phase 4) |
+| `disko/aerial.py` | arrival windows, volley/header timing, duels, crosses (Phase 4) |
 
 Pre-written serving contracts for `World.*` / `Runtime.*` **auto-activated**
 the moment `tests/_impl/__init__.py` exposed them (P-002, P-005, P-006,
@@ -176,7 +184,14 @@ P-007, P-008, P-009), exactly as designed.
    `offball.py`, `defending.py`; full §13 player profile): FOV/occlusion/latency
    perception, utility + personality-driven decisions with risk/reason and
    score/time urgency, off-ball movement, defensive intelligence.
-5. ⏭️ **Phase 4+** — team AI (tactics/goalkeeper/match rules) → complete match →
+5. ✅ **Phase 4** — team intelligence + sports science (`disko/fatigue.py`,
+   `phase.py`, `tactics.py`, `goalkeeper.py`, `referee.py`, `match.py`,
+   `shot_knowledge.py`, `aerial.py`): physiological fatigue, the §22 phase
+   machine (build-up ↔ counterpress ↔ counterattack) with research-grounded
+   transition windows, team formations/compactness/width, goalkeeping,
+   match law, and source-annotated shot/bend + aerial timing. Research in
+   `docs/GAME_INTELLIGENCE_RESEARCH.md`.
+6. ⏭️ **Phase 5+** — full-match integration (SimLab batch runs) →
    animation/presentation (incl. active ragdoll) → optimisation → realism audit.
 
 ### Character physics decision (active ragdoll)
