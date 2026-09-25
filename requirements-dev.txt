@@ -1,2 +1,9 @@
 pytest>=7.4
 pytest-cov>=4.1
+
+# Optional analytics cross-validation extras (Phase 7): the sim-core analytics
+# port (disko/analytics.py) is dependency-free; these validate it against the
+# gold-standard open-source methodology. Cross-validation tests skip cleanly
+# when they are absent.
+socceraction>=1.5.3
+multimethod<2          # resolves a socceraction<=>pandera transitive conflict

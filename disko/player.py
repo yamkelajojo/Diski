@@ -31,6 +31,7 @@ class PlayerProfile:
         # -- physical (S.I.) -------------------------------------------------
         self.acceleration = float(attrs.get("acceleration", DEFAULT_ACCEL))
         self.sprint_speed = float(attrs.get("sprint_speed", DEFAULT_MAX_SPEED))
+        self.height_cm = float(attrs.get("height_cm", 180.0))
         self.agility = _rating(attrs, "agility", 70)
         self.balance = _rating(attrs, "balance", 70)
         self.strength = _rating(attrs, "strength", 70)
@@ -87,8 +88,8 @@ class PlayerProfile:
     def attribute_keys() -> "tuple[str, ...]":
         """All §13 attribute keys (for cloning / degradation passes)."""
         return (
-            "acceleration", "sprint_speed", "agility", "balance", "strength",
-            "stamina", "jumping", "recovery",
+            "acceleration", "sprint_speed", "height_cm", "agility", "balance",
+            "strength", "stamina", "jumping", "recovery",
             "first_touch", "passing", "crossing", "finishing", "ball_striking",
             "dribbling", "weak_foot", "tackling", "heading",
             "composure", "anticipation", "positioning", "vision",

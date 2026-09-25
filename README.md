@@ -181,6 +181,12 @@ condition (§62): *"a minimal physically coherent football scene exists."*
 | `disko/passing_receiving.py` | interceptions, trap velocity, one-touch pass divergence, shot precision (Phase 6) |
 | `disko/statcast.py` | post-match player ratings + man-of-the-match (dependency-light) (Phase 6) |
 | `disko/highlights.py` | skip-celebration control flow + highlight capture/replay index (Phase 6) |
+| `disko/footedness.py` | strong-vs-weak foot decision; weak-foot experience recovers penalty (Phase 7) |
+| `disko/traits.py` | derived player traits (playmaker, crosser, speedster, captain…) with heterogeneous effects (Phase 7) |
+| `disko/body.py` | height/jump/reach/header success + shoulder tussles + reflex latency (Phase 7) |
+| `disko/coordination.py` | leader-driven tactical adjustment, reformation, re-positioning (Phase 7) |
+| `disko/replays.py` | cinematic replay director — legal shot list + slow-mo speed ramp (Phase 7) |
+| `disko/analytics.py` | dependency-light SPADL/xG/xT/VAEP port (cross-validated vs socceraction) (Phase 7) |
 
 Pre-written serving contracts for `World.*` / `Runtime.*` **auto-activated**
 the moment `tests/_impl/__init__.py` exposed them (P-002, P-005, P-006,
@@ -224,11 +230,25 @@ P-007, P-008, P-009), exactly as designed.
    resume with no crash — plus goal/miss/post/foul/save/assist capture).
    All wired into `MatchEngine(personality=True)` behind a UI-pass gate
    (`personality=False` restores the Phase-5 loop exactly).
-8. ⏭️ **Phase 6b/7** — animation/presentation (crowd, render, audio, weather,
-   lighting; motion matching incl. active ragdoll) → optimisation → realism
-   audit. Then a `docs/FOOTBALL_TEXTURE.md` transfer of the novel/kasi/jogo
-   bonito research into dialogue/flair, and the Kali-tool fuzz/stats mapping
-   into CI (details already recorded in docs/CRITICAL_REVIEW.md §Phase-6).
+8. ✅ **Phase 7 (physical/trait personality)** — `disko/footedness.py`
+   (players *choose* their strong vs weak foot; weak-foot experience recovers
+   the penalty), `disko/traits.py` (derived traits — playmaker, crosser,
+   free-kick specialist, speedster, stopper, aerial threat, anchor
+   midfielder, precision passer, scoring/winger fullback, slide leader,
+   captain, keeper flier/distributor — with heterogeneous, bounded effects
+   and a leader's team rally), `disko/body.py` (height ↔ jump/reach/header
+   success, with the documented "low-ball let-down" asymmetry; shoulder-to-
+   shoulder running tussles with speed/strength/agility/tug/pacing (attack +
+   defence); reflex latency), `disko/coordination.py` (leader-driven reform,
+   re-positioning, counters), `disko/replays.py` (cinematic replay director —
+   deterministic, timing-legal shot list with a slow-mo strike envelope for
+   the UE5 camera), `disko/analytics.py` (dependency-light SPADL/xG/xT/VAEP
+   port, **cross-validated against the real `socceraction`** in
+   `tests/test_phase7_cross_validation.py`). 647 passed / 40 skipped.
+9. ⏭️ **Phase 6b** — animation/presentation (crowd, render, audio, weather,
+   lighting; motion matching incl. active ragdoll; UE5 camera binding for
+   `disko/replays.py`) → optimisation → realism audit. Research map in
+   `docs/RESEARCH_LIBRARIES.md`.
 
 ### Character physics decision (active ragdoll)
 

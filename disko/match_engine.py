@@ -29,6 +29,7 @@ from disko.brain import TeamBrain, lod_interval_for
 from disko.constants import BALL_RADIUS, Field
 from disko.decision import DecisionEngine
 from disko.fatigue import FatigueModel, apply_to_profile
+from disko.footedness import choose_foot
 from disko.gameplay import lead_vector, pass_weight
 from disko.goalkeeper import threat_position
 from disko.match import MatchClock
@@ -49,6 +50,8 @@ from disko.passing_receiving import interception_chance, shoot_precision
 from disko.statcast import MatchReport
 from disko.substitutions import SubstituteFitness, BenchManager, substitution_timing
 from disko.tackling import slide_contact_outcome
+from disko.traits import derive_traits, leadership_score, captain_effect, trait_effect
+from disko.replays import ReplayDirector
 from disko.zones import zone_policy
 
 PLAYER_RADIUS = 0.4
@@ -148,6 +151,18 @@ class MatchEngine:
         self._celebration: "CelebrationTimeline | None" = None
         self._assist_chain: "list[str]" = []
         self._last_shooter: "tuple[str, int] | None" = None
+        # -- Phase 7 (physical + trait) personality ----------------------------
+        self._traits = {team.side: self._make_traits(team)
+                        for team in (self.home, self.away)}
+        # per-player trait 'form' — drawn ONCE per match (stable identity, but
+        # heterogeneous across the squad: some players have a big day, some
+        # barely show their trait today)
+        self._trait_magnitude = {
+            team.side: {slot: self.rng.next() for slot in team.players}
+            for team in (self.home, self.away)}
+        self._captain = {team.side: self._pick_captain(team)
+                         for team in (self.home, self.away)}
+        self._replay_director = None       # lazily built at full time
         self._report = MatchReport()
         self._subs_left = {team.side: True for team in (self.home, self.away)}
 
@@ -158,6 +173,20 @@ class MatchEngine:
     def _make_confidence(self, team: TeamState) -> "dict[int, ConfidenceModel]":
         return {slot: ConfidenceModel(composure=prof.composure)
                 for slot, prof in team.profiles.items()}
+
+    def _make_traits(self, team: TeamState) -> "dict[int, set]":
+        return {slot: derive_traits(prof, slot=slot)
+                for slot, prof in team.profiles.items()}
+
+    def _pick_captain(self, team: TeamState) -> "tuple[int, dict]":
+        """The highest-leadership outfielder wears the armband (a captain
+        trait is a real, derived status — a composed, aggressive, positioned
+        leader)."""
+        best = max((s for s in team.players if s != 0),
+                   key=lambda s: leadership_score(team.profiles[s]))
+        prof = team.profiles[best]
+        traits = {"captain"} if leadership_score(prof) >= 74.0 else set()
+        return (best, {"score": leadership_score(prof), "traits": traits})
 
     # ------------------------------------------------------------------ teams
     @classmethod
@@ -178,8 +207,21 @@ class MatchEngine:
     @staticmethod
     def _position_profile(slot: int, rng: SeededRng) -> PlayerProfile:
         v = lambda lo, hi: int(rng.next_float(lo, hi))
+        # height (S.I. cm): keepers & centre-backs tall, full-backs/wingers
+        # shorter, midfielders in between (research-scale stature bands)
+        if slot == 0:
+            height = rng.next_float(184.0, 198.0)
+        elif slot == 1 or slot == 4:
+            height = rng.next_float(186.0, 195.0)
+        elif slot in (2, 3):
+            height = rng.next_float(172.0, 184.0)
+        elif slot == 10:
+            height = rng.next_float(172.0, 189.0)
+        else:
+            height = rng.next_float(170.0, 188.0)
         base = dict(acceleration=7.2, sprint_speed=8.7, stamina=v(55, 90),
-                    recovery=v(50, 87), strength=v(55, 92), agility=v(55, 92))
+                    recovery=v(50, 87), strength=v(55, 92), agility=v(55, 92),
+                    height_cm=height)
         if slot == 0:      # keeper
             return PlayerProfile(positioning=88, composure=78, passing=62, **base)
         if slot <= 4:      # defence
@@ -406,8 +448,10 @@ class MatchEngine:
         return out
 
     def _exec_profile(self, team: TeamState, slot: int):
-        """Fatigue-degraded profile for DECISION time, with the confidence
-        boost folded into technical/mental execution (P6-CONF-*)."""
+        """Fatigue-degraded profile for DECISION time, with the confidence +
+        trait boosts folded into technical/mental execution (P6-CONF-*,
+        P7-TRAIT-*). Traits are heterogeneous: the engine's own draw decides
+        'sometimes a lot, sometimes a little' on the same per-player basis."""
         prof = team.profiles[slot]
         fat = team.fatigue[slot]
         exec_prof = apply_to_profile(prof, fat)
@@ -418,6 +462,16 @@ class MatchEngine:
                     if attr in prof.attribute_keys():
                         setattr(exec_prof, attr,
                                 prof.rating(attr) * (1.0 + 0.15 * level))
+            # traits: fixed 'form' per player per match, heterogeneous across
+            # the squad — sometimes a lot, sometimes a little, but a real
+            # consistent identity rather than per-tick noise
+            for t in self._traits[team.side][slot]:
+                magnitude = self._trait_magnitude[team.side][slot]
+                for attr, boost in trait_effect(t, magnitude).items():
+                    if attr in prof.attribute_keys():
+                        cur = getattr(exec_prof, attr)
+                        setattr(exec_prof, attr,
+                                min(115.0, cur * (1.0 + boost)))
         return exec_prof
 
     def _chase_to(self, team: TeamState, slot: int, desired: Vec3) -> None:
@@ -590,14 +644,28 @@ class MatchEngine:
         goal_x = self._opponent_goal_x(team)
         d = abs(self.ball.pos.x - goal_x)
 
+        # P7-FOOT: which foot plays the strike, from body side + set-up window;
+        # the weak foot costs technique (experience recovers it). A planted
+        # strong foot is how you actually score.
+        foot_factor = 1.0
+        if self.personality:
+            side = "left" if self.ball.pos.y < p.pos.y else "right"
+            window = max(0.05, d / max(ShotKnowledge.speed("driven", 70.0), 1.0))
+            pressure = min(1.0, 0.35 * self._opponents_within(team, self.ball.pos, 4.0))
+            foot = choose_foot(p.profile.preferred_foot, p.profile.weak_foot,
+                               side, pressure, window, seed=self.rng.next())
+            foot_factor = foot["technique_factor"]
+
         # P6: precision & power come from finishing + ball_striking, degraded
         # by pressure; a confident shooter's finish is genuinely sharper
-        # (confidence folds into power AND precision — measurable, capped).
+        # (confidence folds into power AND precision — measurable, capped);
+        # the weak-foot factor caps the technical ceiling.
         finish = p.profile.finishing
         if self.personality:
             level = self._confidence[team.side][slot].level
             if level > 0.0:
                 finish = finish * (1.0 + 0.15 * level)
+            finish = finish * foot_factor
         speed = ShotKnowledge.speed("driven", finish)
 
         # strike quality decides on-target vs off-target, then GEOMETRY
@@ -870,6 +938,20 @@ class MatchEngine:
     def man_of_the_match(self) -> dict:
         """Observability (§58): the current leader for man of the match."""
         return self._report.man_of_the_match()
+
+    def replay_shot_list(self) -> "list[dict]":
+        """Observability (§58): the cinematic replay shot list derived from
+        this match's event log (deterministic, timing-legal). Built lazily
+        and cached, so the UE5 camera can consume it at any point."""
+        if self._replay_director is None:
+            events = [(e.kind, e.minute) for e in self.events]
+            self._replay_director = ReplayDirector(
+                max_shots=12).direct(events, seed=self.seed)
+        return self._replay_director
+
+    def player_traits(self, side: str, slot: int) -> "set[str]":
+        """Observability (§58): the derived trait set of a player."""
+        return set(self._traits[side][slot])
 
     def highlights(self) -> "list[CapturedMoment]":
         """Observability (§58): the captured highlight reel so far."""
