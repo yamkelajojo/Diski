@@ -1,1 +1,131 @@
 # Diski
+
+**Disko (Diski)** — a **simulation-first 3D football/soccer simulator** for
+**Windows 10/11 x64 desktop**.
+
+> **Current stage: test-first foundation (Phase 0).**
+> The product and engineering specification lives in
+> [`initial_specific.md`](initial_specific.md) (authoritative) and
+> [`intial.md`](intial.md) (original brief). This repository currently contains
+> **requirements encoded as automated tests** — no game code has been written
+> yet, by design. The implementation is built *against these tests* in later
+> phases.
+
+---
+
+## 1. The contract
+
+The specification defines a football engine where believable football
+**emerges** from physics, player identity, perception, decision-making,
+tactics, fatigue, momentum, match rules, animation, crowds, audio, weather and
+South African environments.
+
+Every meaningful requirement carries a unique ID (`BALL-PHY-001`,
+`PLAYER-LOC-001`, `AI-DEC-001`, `TEAM-TAC-001`, `PERF-001`, …) and is encoded
+as an executable test. **A requirement without a test is incomplete.**
+
+## 2. Repository layout
+
+```text
+Diski/
+├── initial_specific.md   # authoritative PRD + TDD engineering spec
+├── intial.md             # original build brief
+├── specs/
+│   └── db_schema.sql     # data-driven DB architecture contract (§44/§59)
+├── tests/
+│   ├── _harness/         # dependency-free deterministic reference models
+│   │                     #   (ball/player physics, LRU, stats, impl guards)
+│   ├── conftest.py       # fixtures + deterministic collection order
+│   └── test_*.py         # the test pyramid (see below)
+├── docs/
+│   ├── ENGINE_DECISION.md# engine-selection gate (§4)
+│   └── TEST_PLAN.md      # master test plan + traceability matrix
+├── scripts/
+│   ├── setup.ps1         # Windows bootstrap (venv + pytest)
+│   ├── setup_tooling.ps1 # optional heavy toolchain (UE5, 7-Zip, Git)
+│   ├── build.ps1         # pipeline entry point (test groups)
+│   └── tasks/            # agent task runner (Windows)
+├── requirements-dev.txt
+└── pytest.ini            # test groups / markers
+```
+
+## 3. Running the tests
+
+The suite is **pure Python (stdlib) + pytest** and runs identically on the
+Windows 10/11 x64 target machine and on Linux CI. Windows-specific checks
+auto-skip (never fail) on non-Windows hosts.
+
+### Windows (the build machine)
+
+```powershell
+# One-time bootstrap (creates .venv, installs pytest, smoke-runs the suite)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup.ps1
+
+# Run tests any time
+.venv\Scripts\python -m pytest
+
+# Test groups (Spec §69)
+.venv\Scripts\python -m pytest -m "physics or ball"        # physics only
+.venv\Scripts\python -m pytest -m "ai or tactics"          # AI/tactics contracts
+.venv\Scripts\python -m pytest -m simulation               # simulation lab
+.venv\Scripts\python -m pytest -m perf                     # performance budgets
+```
+
+### Linux / CI
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest
+```
+
+## 4. Test pyramid (Spec §68)
+
+```text
+                 FULL MATCH (slow, CI gate)
+              /                            \
+      SCENARIO TESTS                  PERFORMANCE / SOAK
+         /                                     \
+   INTEGRATION TESTS                       PACKAGED BUILD
+         \                                     /
+             UNIT TESTS  (fast, every change)
+```
+
+| Suite | Covers |
+|---|---|
+| `test_environment.py` | determinism, platform/toolchain, repo structure | 
+| `test_database.py` | DB schema, seeds, constraints, content pipeline |
+| `test_determinism.py` | fixed timestep, seed reproduction, energy sanity |
+| `test_ball.py` | BALL-PHY-001..006 + property invariants |
+| `test_player.py` | PLAYER-LOC-001..005 + identity divergence |
+| `test_engine_gate.py` | E-001..E-007 engine-selection gate |
+| `test_performance.py` | explicit budgets, micro-benchmarks, cache bounds |
+| `test_ai.py` / `test_tactics.py` / `test_personality.py` | AI/perception/decision/tactics contracts |
+| `test_gameplay.py` / `test_presentation.py` | passing/shooting/defending/GK/rules + presentation |
+| `test_simulation_lab.py` | scenarios, pathology detection, stats methodology |
+| `test_property_based.py` | P-001..P-009 invariants |
+| `test_packaging.py` | packaging workflow + clean-machine contract |
+
+Tests whose implementation phase has not started yet are **written now** and
+marked `serving` (skipped with an explicit message). They promote to active
+automatically the moment the implementation exposes the required symbol — no
+test edits needed. See [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) for the full
+traceability matrix and status.
+
+## 5. Definition of done (Spec §80)
+
+A feature is done when: implementation exists **+** automated tests exist **+**
+integration works **+** failure cases tested **+** performance measured **+**
+debug support exists **+** regression protection exists **+** manual realism
+review passes. *"It compiles" is not done.*
+
+## 6. Next phases
+
+1. **Phase 0 (current)** — foundation: this test pyramid, engine gate,
+   deterministic scenario runner, Windows packaging path.
+2. **Phase 1+** — physical football core → ball play → individual AI → team AI
+   → complete match → animation/presentation → optimisation → realism audit.
+
+The engine-selection gate (`docs/ENGINE_DECISION.md`) names **Unreal Engine
+5.x** as the default candidate (Chaos physics, MassEntity, Motion Matching,
+Automation Framework/Gauntlet), to be confirmed by the Phase-0 spike against
+gates E-001..E-007.

@@ -1,0 +1,256 @@
+-- ============================================================================
+-- Disko — reference SQL schema (SQLite dialect)
+--
+-- This is the *database architecture contract* for the data-driven layer the
+-- Spec requires (§44 data-driven architecture, §59 data-driven design,
+-- §60 content pipeline). The engine implementation must reproduce (or
+-- supersede, while satisfying) these tables, constraints and seed invariants.
+--
+-- Domain convention:
+--   * all player attribute ratings are integer 0..100 (worst -> best)
+--   * preferred_foot  : 'Left' | 'Right' | 'Both'
+--   * categories      : 'GOALKEEPER' | 'DEFENDER' | 'MIDFIELDER' | 'FORWARD'
+--   * all geometry    : metres, using the Field constants in
+--                       tests/_harness/constants.py
+--
+-- The schema is deliberately forward-complete: content-pipeline tables are
+-- seeded and validated now; match-simulation tables (matches, match_events)
+-- exist so Phase 5 can populate them without a schema migration.
+-- ============================================================================
+
+PRAGMA foreign_keys = ON;
+
+-- ---------------------------------------------------------------------------
+-- SURFACES & PITCHES  (Spec §20 stadiums, §26/§37 pitch simulation)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS surface_types (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT    NOT NULL UNIQUE,
+    roll_friction REAL    NOT NULL CHECK (roll_friction >= 0.0),
+    restitution   REAL    NOT NULL CHECK (restitution   >= 0.0 AND restitution <= 1.0),
+    roughness     REAL    NOT NULL CHECK (roughness     >= 0.0 AND roughness <= 1.0)
+);
+
+CREATE TABLE IF NOT EXISTS pitches (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT    NOT NULL UNIQUE,
+    length          REAL    NOT NULL CHECK (length > 0.0),
+    width           REAL    NOT NULL CHECK (width  > 0.0),
+    goal_width      REAL    NOT NULL CHECK (goal_width  > 0.0),
+    goal_height     REAL    NOT NULL CHECK (goal_height > 0.0),
+    surface_type_id INTEGER NOT NULL REFERENCES surface_types(id)
+);
+
+-- ---------------------------------------------------------------------------
+-- POSITIONS & ARCHETYPES  (Spec §15 player archetypes)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS positions (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    name     TEXT    NOT NULL UNIQUE,
+    category TEXT    NOT NULL CHECK (category IN ('GOALKEEPER','DEFENDER','MIDFIELDER','FORWARD'))
+);
+
+CREATE TABLE IF NOT EXISTS player_archetypes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,
+    position_id INTEGER NOT NULL REFERENCES positions(id),
+    description TEXT    NOT NULL DEFAULT ''
+);
+
+-- ---------------------------------------------------------------------------
+-- TEAMS & PLAYERS  (Spec §12 player model, §13 attributes, §44 data model)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS teams (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT    NOT NULL UNIQUE,
+    short_code      TEXT    NOT NULL UNIQUE CHECK (length(short_code) BETWEEN 1 AND 4),
+    primary_color   TEXT    NOT NULL DEFAULT '',
+    secondary_color TEXT    NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS players (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    team_id       INTEGER NOT NULL REFERENCES teams(id),
+    archetype_id  INTEGER REFERENCES player_archetypes(id),
+    name          TEXT    NOT NULL,
+    shirt_number  INTEGER NOT NULL CHECK (shirt_number BETWEEN 1 AND 99),
+    preferred_foot TEXT   NOT NULL CHECK (preferred_foot IN ('Left','Right','Both')),
+    position_id   INTEGER NOT NULL REFERENCES positions(id),
+
+    -- physical
+    acceleration  INTEGER NOT NULL CHECK (acceleration BETWEEN 0 AND 100),
+    agility       INTEGER NOT NULL CHECK (agility      BETWEEN 0 AND 100),
+    balance       INTEGER NOT NULL CHECK (balance      BETWEEN 0 AND 100),
+    strength      INTEGER NOT NULL CHECK (strength     BETWEEN 0 AND 100),
+    stamina       INTEGER NOT NULL CHECK (stamina      BETWEEN 0 AND 100),
+    jumping       INTEGER NOT NULL CHECK (jumping      BETWEEN 0 AND 100),
+    recovery      INTEGER NOT NULL CHECK (recovery     BETWEEN 0 AND 100),
+
+    -- technical
+    first_touch   INTEGER NOT NULL CHECK (first_touch  BETWEEN 0 AND 100),
+    passing       INTEGER NOT NULL CHECK (passing      BETWEEN 0 AND 100),
+    crossing      INTEGER NOT NULL CHECK (crossing     BETWEEN 0 AND 100),
+    finishing     INTEGER NOT NULL CHECK (finishing    BETWEEN 0 AND 100),
+    ball_striking INTEGER NOT NULL CHECK (ball_striking BETWEEN 0 AND 100),
+    dribbling     INTEGER NOT NULL CHECK (dribbling    BETWEEN 0 AND 100),
+    weak_foot     INTEGER NOT NULL CHECK (weak_foot    BETWEEN 0 AND 100),
+    tackling      INTEGER NOT NULL CHECK (tackling     BETWEEN 0 AND 100),
+    heading       INTEGER NOT NULL CHECK (heading      BETWEEN 0 AND 100),
+
+    -- mental
+    composure       INTEGER NOT NULL CHECK (composure      BETWEEN 0 AND 100),
+    anticipation    INTEGER NOT NULL CHECK (anticipation   BETWEEN 0 AND 100),
+    positioning     INTEGER NOT NULL CHECK (positioning    BETWEEN 0 AND 100),
+    vision          INTEGER NOT NULL CHECK (vision         BETWEEN 0 AND 100),
+    decision_speed  INTEGER NOT NULL CHECK (decision_speed BETWEEN 0 AND 100),
+    risk_tolerance  INTEGER NOT NULL CHECK (risk_tolerance BETWEEN 0 AND 100),
+    concentration   INTEGER NOT NULL CHECK (concentration  BETWEEN 0 AND 100),
+    aggression      INTEGER NOT NULL CHECK (aggression     BETWEEN 0 AND 100),
+    creativity      INTEGER NOT NULL CHECK (creativity     BETWEEN 0 AND 100),
+    discipline      INTEGER NOT NULL CHECK (discipline     BETWEEN 0 AND 100),
+
+    -- behavioural tendencies
+    passing_risk          INTEGER NOT NULL CHECK (passing_risk BETWEEN 0 AND 100),
+    dribbling_tendency    INTEGER NOT NULL CHECK (dribbling_tendency BETWEEN 0 AND 100),
+    shooting_tendency     INTEGER NOT NULL CHECK (shooting_tendency BETWEEN 0 AND 100),
+    pressing_intensity    INTEGER NOT NULL CHECK (pressing_intensity BETWEEN 0 AND 100),
+    defensive_aggression  INTEGER NOT NULL CHECK (defensive_aggression BETWEEN 0 AND 100),
+    positional_discipline INTEGER NOT NULL CHECK (positional_discipline BETWEEN 0 AND 100),
+
+    UNIQUE (team_id, shirt_number)
+);
+
+-- ---------------------------------------------------------------------------
+-- MANAGERS  (Spec §33 substitutions, §61 career foundation)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS managers (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    team_id       INTEGER NOT NULL UNIQUE REFERENCES teams(id),
+    name          TEXT    NOT NULL,
+    pressing_style  TEXT  NOT NULL CHECK (pressing_style IN ('High','Mid','Low','Balanced')),
+    build_up_style  TEXT  NOT NULL CHECK (build_up_style IN ('Direct','Short','Mixed'))
+);
+
+-- ---------------------------------------------------------------------------
+-- FORMATIONS & TACTICS  (Spec §10 tactics, §20 tactical system)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS formations (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT    NOT NULL UNIQUE,
+    base_shape TEXT    NOT NULL UNIQUE   -- e.g. '4-3-3'
+);
+
+CREATE TABLE IF NOT EXISTS formation_slots (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    formation_id  INTEGER NOT NULL REFERENCES formations(id),
+    position_id   INTEGER NOT NULL REFERENCES positions(id),
+    role_name     TEXT    NOT NULL,          -- e.g. 'LW', 'DM', 'CB'
+    x_offset      REAL    NOT NULL DEFAULT 0.0,
+    y_offset      REAL    NOT NULL DEFAULT 0.0,
+    UNIQUE (formation_id, role_name)
+);
+
+CREATE TABLE IF NOT EXISTS tactics (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT    NOT NULL UNIQUE,
+    team_id          INTEGER NOT NULL UNIQUE REFERENCES teams(id),
+    formation_id     INTEGER NOT NULL REFERENCES formations(id),
+    defensive_line   TEXT    NOT NULL CHECK (defensive_line IN ('High','Mid','Low')),
+    pressing_trigger TEXT    NOT NULL CHECK (pressing_trigger IN ('Aggressive','Balanced','Conservative')),
+    attacking_width  TEXT    NOT NULL CHECK (attacking_width IN ('Narrow','Balanced','Wide')),
+    tempo            TEXT    NOT NULL CHECK (tempo IN ('Slow','Balanced','Fast'))
+);
+
+-- ---------------------------------------------------------------------------
+-- MATCH / CAREER FOUNDATION  (Spec §32 match context, §61 career)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS matches (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    home_team_id  INTEGER NOT NULL REFERENCES teams(id),
+    away_team_id  INTEGER NOT NULL REFERENCES teams(id),
+    competition   TEXT    NOT NULL DEFAULT 'Friendly',
+    status        TEXT    NOT NULL DEFAULT 'Scheduled'
+                  CHECK (status IN ('Scheduled','InProgress','Finished')),
+    started_at    TEXT,
+    CHECK (home_team_id <> away_team_id)
+);
+
+CREATE TABLE IF NOT EXISTS match_events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id   INTEGER NOT NULL REFERENCES matches(id),
+    minute     REAL    NOT NULL CHECK (minute >= 0.0),
+    event_type TEXT    NOT NULL CHECK (event_type IN
+                  ('KickOff','Pass','Shot','Goal','Foul','Card','Offside',
+                   'Corner','FreeKick','Penalty','ThrowIn','Substitution','Whistle')),
+    team_id    INTEGER REFERENCES teams(id),
+    player_id  INTEGER REFERENCES players(id),
+    x          REAL,
+    y          REAL
+);
+
+-- ---------------------------------------------------------------------------
+-- SIMULATION LAB  (Spec §46 simulation test lab, §47 large-scale simulation)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS sim_scenarios (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT    NOT NULL UNIQUE,   -- '2v1 attack', 'high press', ...
+    seed          INTEGER NOT NULL,
+    participants  INTEGER NOT NULL CHECK (participants BETWEEN 1 AND 22),
+    phase         TEXT    NOT NULL,
+    description   TEXT    NOT NULL DEFAULT ''
+);
+
+-- ---------------------------------------------------------------------------
+-- SEEDS  (idempotent: safe to re-run via INSERT OR IGNORE)
+-- ---------------------------------------------------------------------------
+INSERT OR IGNORE INTO surface_types (name, roll_friction, restitution, roughness) VALUES
+    ('dry_professional', 0.35, 0.62, 0.02),
+    ('worn_grass',       0.28, 0.58, 0.25),
+    ('wet_pitch',        0.16, 0.66, 0.05),
+    ('rough_rural',      0.42, 0.45, 0.45);
+
+INSERT OR IGNORE INTO positions (name, category) VALUES
+    ('Goalkeeper', 'GOALKEEPER'),
+    ('Defender',   'DEFENDER'),
+    ('Midfielder', 'MIDFIELDER'),
+    ('Forward',    'FORWARD');
+
+INSERT OR IGNORE INTO formations (name, base_shape) VALUES
+    ('Four-Three-Three',  '4-3-3'),
+    ('Four-Four-Two',     '4-4-2'),
+    ('Four-Two-Three-One','4-2-3-1'),
+    ('Three-Five-Two',    '3-5-2'),
+    ('Three-Four-Three',  '3-4-3'),
+    ('Four-One-Four-One', '4-1-4-1'),
+    ('Five-Three-Two',    '5-3-2');
+
+INSERT OR IGNORE INTO player_archetypes (name, position_id, description) VALUES
+    ('Creative playmaker',   3, 'Always seeks the progressive pass and drifts into space'),
+    ('Direct winger',        4, 'Exploits space wide and takes defenders on'),
+    ('Inverted winger',      4, 'Cuts inside onto the stronger foot'),
+    ('Target striker',       4, 'Holds up play and attacks crosses'),
+    ('Pressing striker',     4, 'Leads the press from the front'),
+    ('Deep playmaker',       3, 'Dictates tempo from deep positions'),
+    ('Ball-winning midfielder', 3, 'Wins the ball and covers ground'),
+    ('Roaming midfielder',   3, 'Moves box-to-box and joins attacks'),
+    ('Overlapping fullback', 2, 'Bombs forward outside the winger'),
+    ('Defensive fullback',   2, 'Defends first and stays compact'),
+    ('Ball-playing centre-back', 2, 'Builds attacks from the back line'),
+    ('Physical centre-back', 2, 'Dominates duels and aerial play'),
+    ('Sweeper goalkeeper',   1, 'Sweeps behind a high defensive line');
+
+INSERT OR IGNORE INTO teams (name, short_code, primary_color, secondary_color) VALUES
+    ('Kaizer Chiefs', 'KC', '#f2c500', '#000000'),
+    ('Orlando Pirates', 'OP', '#000000', '#ffffff'),
+    ('Mamelodi Sundowns', 'MS', '#fdb913', '#0072ce');
+
+INSERT OR IGNORE INTO sim_scenarios (name, seed, participants, phase, description) VALUES
+    ('2v1 attack',          1,  3, 'attacking', 'Two attackers vs one defender'),
+    ('3v2 counterattack',   2,  5, 'transition', 'Counter with numeric advantage'),
+    ('high press',          3,  4, 'defending', 'Coordinated aggressive pressing'),
+    ('low block',           4,  6, 'defending', 'Compact deep defensive block'),
+    ('corner',              5,  14,'set piece', 'Corner routine with marking'),
+    ('penalty',             6,  2, 'set piece', 'Penalty kick and goalkeeper'),
+    ('counterpress',        7,  6, 'transition', 'Immediate press after losing possession'),
+    ('switch of play',      8,  8, 'attacking', 'Switching the point of attack'),
+    ('wet pitch',           9,  8, 'environment','Wet surface conditions');
