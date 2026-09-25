@@ -88,5 +88,14 @@ class Vec3:
     def tuple(self) -> tuple:
         return (self.x, self.y, self.z)
 
+    # -- value semantics -----------------------------------------------------
+    def __eq__(self, other) -> bool:
+        if isinstance(other, Vec3):
+            return self.x == other.x and self.y == other.y and self.z == other.z
+        return NotImplemented
+
+    def __hash__(self) -> int:
+        return hash((self.x, self.y, self.z))
+
     def __repr__(self) -> str:  # pragma: no cover - debug only
         return f"Vec3({self.x!r}, {self.y!r}, {self.z!r})"

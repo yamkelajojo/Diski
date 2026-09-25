@@ -1,0 +1,119 @@
+# DISKO — CRITICAL REVIEW (self-critique of the test-first foundation)
+
+> Written in response to the challenge: *"is it smart / dynamic / immersive /
+> realistic / cohesive enough? did you critique your work, did you miss
+> anything?"* — this is the honest audit of what the current phase does and,
+> more importantly, **does not** do, with the concrete fixes already applied.
+
+## 0. TL;DR — what the critique found and changed
+
+| Severity | Finding | Resolution |
+|---|---|---|
+| 🔴 HIGH | Magnus force ~7.6× too strong (23 N vs literature ~3 N) — a physically wrong spin model | Rewrote side-force as `ρ v² A C_MAGNUS Sp` anchored to Asai (2007); now 3.35 N at 26 m/s, 8 rev/s |
+| 🔴 HIGH | Ground rolling over-damped: a 14 m/s driven pass stopped in 1.8 m (real ~15–30 m) | Replaced the cryptic rolling term with explicit constant deceleration; passes now roll 12–21 m per surface |
+| 🟠 MED | No literature grounding at all — constants were guesses nobody could defend | Added `docs/PHYSICS.md` provenance + `tests/test_physics_validation.py` anchors |
+| 🟠 MED | "Believable" was asserted, never measured | Added statistical playability tests comparing physics-only goal rates to published match statistics |
+| 🟡 LOW | `Vec3` had no value equality (identity compare), wind model had leftover dead code | Added `__eq__`/`__hash__`; cleaned the wind sampler |
+| 🟡 LOW | Weather → gameplay link was doc-only | Added deterministic weather/wind harness + surface mapping + heada/tailwind drag tests |
+| 🟡 LOW | One test measured from a bad initialization (apex tracker started at drop height) | Fixed the measurement, not the physics |
+| 🟡 LOW | Presentation-environment coverage thin (audio/crowd/lighting) | Added serving contracts (Phase 6); documented as such |
+
+## 1. The core question — is the *simulation* smart, dynamic, immersive, realistic, cohesive?
+
+**Honest answer: not yet — and it isn't supposed to be yet.**
+
+The repository is at **Phase 0** of a deliberately test-first process (Spec
+§6, §62). The implementation does not exist. What exists is the *machine-
+checked contract* the implementation must satisfy. Criticising "the AI" today
+would be criticising a prompt, not code. So the correct critique targets the
+**contract**, with three tests:
+
+1. *Is the contract physically correct?* — **Was not, is now** (Magnus, drag,
+   rolling, bounce all anchored to published research; see Section 2).
+2. *Is the contract complete?* — **Substantially** (162→190+ tests; every
+   spec requirement ID traceable; see Section 3).
+3. *Is the contract honest about its own limits?* — **Was not, is now**
+   (`docs/PHYSICS.md` "honesty ledger" lists seven deliberate gaps).
+
+## 2. Physics critique (the concrete bugs, fixed)
+
+The original harness integrated drag with a constant Cd=0.25 and a Magnus
+term `k·(ω×v)` with `k=0.0175 kg/(rad/s·m)`. Measured consequences:
+
+- At the literature anchoring conditions (26 m/s, 8 rev/s), the model
+  produced **22.9 N / 53 m/s²** of side force where Asai et al. (2007)
+  measure ~4 m/s lateral deflection (~7 m/s²) — **7.6× over**.
+- A 14 m/s ground pass stopped in 1.8 m on dry grass; match footage shows
+  driven passes rolling 15–30 m.
+
+Both are the kind of failure the Spec's realism audit (§48, §49) exists to
+catch: a ball that curves like a Frisbee and dies in two metres cannot
+produce football. **Fixed and regression-locked** (`test_physics_validation.py`).
+
+Remaining physics gaps are *explicitly* tracked, not hidden: negative Magnus
+near the drag crisis, seam-induced knuckleball wobble, crossbar/post torque,
+soft foot-ball contact, temperature-dependent air density.
+
+## 3. Completeness critique (what was under-specified)
+
+Gaps found and closed in this pass:
+
+- **Weather → physics** link (was "documented" only): now a deterministic
+  rain → surface mapping and wind → relative-drag force, with tests.
+- **Statistically believable outcomes**: now a 400–800-shot seeded battery
+  proving physics+geometry alone yields realistic open-net conversion, and
+  adding the known ~65% pro save rate predicts goals in the real band.
+- **Environment/presentation** (audio layers, crowd intensity, lighting):
+  added serving contracts for Phase 6.
+- **Database → phase coverage**: matches/events/career tables present; the
+  remaining ticketing is a real, documented TODO (no test yet asserts the
+  manager/tactic/squad-revalidation flows — added to Section 5).
+
+## 4. What the current suite CANNOT yet claim (be honest)
+
+The following are **not testable now** and I will not claim they are "done":
+
+1. **AI intelligence** — perception, decision utility, personality, team
+   coordination are contracts only (serving). "Is the AI smart?" is answered
+   by Phase 3–4 implementations measured against AI-PER-*, AI-DEC-*,
+   TEAM-TAC-*, not by this phase.
+2. **Match rules % fidelity** — offside/advantage fixtures are contracts;
+   real fixture coverage lands in Phase 5.
+3. **Goalkeepers** — position/parry/recovery qualities are contracts.
+4. **Feeling of play** (dribble feel, pass weight, controller latency) —
+   needs the vertical slice (Phase 2) + manual realism audit.
+5. **Performance / mobile / thermal** — budget contracts exist; no real
+   measurements until the sim runs.
+
+If the question is "is anything faked?" — the physics layer is now verified
+against published source data; the *AI/team/goalkeeper/match* layers are
+explicitly unimplemented (skipped as "serving"), which is the opposite of
+faking them.
+
+## 5. Known follow-ups (open items file)
+
+The honest backlog that this critique surfaced:
+
+1. Add DB tests for manager→tactic and squad→formation revalidation flows
+   (§61 career foundation).
+2. Add a crossbar/post torque model with its own test before Phase 2/5.
+3. Add negative-Magnus / seam-wobble model when free kicks are implemented
+   (corner kick / knuckleball fidelity).
+4. Pin pinned-version CI (GitHub Actions) exercising Linux + Windows.
+5. Add a fixtures corpus (10–20 canonical state JSONs) as fast non-Python
+   fixtures for the future engine port.
+
+Each becomes a ticket, and each ticket's first deliverable is a failing test.
+
+## 6. Verdict
+
+**Cohesive?** Yes — one deterministic, documented contract model, one data
+model, one traceability matrix, one test runner, one doc set.
+
+**Realistic?** Materially more so than the first draft, and *provably within
+published tolerances* at the ball-physics level, with the limits written down.
+
+**Smart/dynamic/immersive?** Not yet — and correctly so. These are the
+*build phases*. The foundation now has the property the exercise demanded:
+nothing is asserted to be real unless a test measures it against an external
+reference, and nothing unbuilt is reported as working.

@@ -83,6 +83,18 @@
 | BALL-PHY-005 | deflection = physical, not canned | `test_ball.py::TestBallPhysics::test_deflection_is_physical` | ✅ |
 | BALL-PHY-006 | no unexplained energy gain | `test_ball.py::TestBallPhysics::test_no_self_acceleration_from_spin`, `test_determinism.py` | ✅ |
 
+### 4.2b Ball-physics research anchors & playability (added in critique pass)
+
+| Concern | Acceptance | Test(s) | Status |
+|---|---|---|---|
+| Magnus magnitude | ~7–8 m/s² at 26 m/s, 8 rev/s (Asai 2007) | `test_physics_validation.py::TestMagnusAgainstAsai2007` | ✅ |
+| Drag crisis Cd(v) | 0.45 low-speed → 0.20 high-speed | `test_physics_validation.py::TestDragAgainstLiterature` | ✅ |
+| Rolling realism | 14 m/s pass rolls 10–40 m; wet > dry > rural | `test_physics_validation.py::TestRollingAnchors` | ✅ |
+| Bounce realism | 2 m drop rebounds ≈ e²·h₀ | `test_physics_validation.py::TestBounceAnchors` | ✅ |
+| Playability stats | physics-only open-net rate realistic; +pro save ⇒ real match goals | `test_playability.py` | ✅ |
+| No hidden success probability | harness contains no outcome RNG | `test_playability.py::TestNoHiddenProbabilityManipulation` | ✅ |
+| Weather–physics link | rain→surface; wind→relative drag; deterministic | `test_weather.py` | ✅ |
+
 ### 4.3 Player locomotion & identity
 
 | Requirement | Acceptance | Test(s) | Status |

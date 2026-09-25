@@ -39,7 +39,9 @@ Diski/
 │   └── test_*.py         # the test pyramid (see below)
 ├── docs/
 │   ├── ENGINE_DECISION.md# engine-selection gate (§4)
-│   └── TEST_PLAN.md      # master test plan + traceability matrix
+│   ├── TEST_PLAN.md      # master test plan + traceability matrix
+│   ├── PHYSICS.md        # ball/player/environment physics provenance + anchors
+│   └── CRITICAL_REVIEW.md# self-critique: what's real, what's deferred, what broke
 ├── scripts/
 │   ├── setup.ps1         # Windows bootstrap (venv + pytest)
 │   ├── setup_tooling.ps1 # optional heavy toolchain (UE5, 7-Zip, Git)
@@ -96,6 +98,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 | `test_database.py` | DB schema, seeds, constraints, content pipeline |
 | `test_determinism.py` | fixed timestep, seed reproduction, energy sanity |
 | `test_ball.py` | BALL-PHY-001..006 + property invariants |
+| `test_physics_validation.py` | quantitative anchors vs published research (Asai, Goff & Carré, IAW) |
+| `test_playability.py` | statistical playability: real goal rates emerge from physics+geometry (no scripted saves) |
+| `test_weather.py` | deterministic weather: rain→surface, wind→relative drag |
 | `test_player.py` | PLAYER-LOC-001..005 + identity divergence |
 | `test_engine_gate.py` | E-001..E-007 engine-selection gate |
 | `test_performance.py` | explicit budgets, micro-benchmarks, cache bounds |
@@ -104,6 +109,14 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 | `test_simulation_lab.py` | scenarios, pathology detection, stats methodology |
 | `test_property_based.py` | P-001..P-009 invariants |
 | `test_packaging.py` | packaging workflow + clean-machine contract |
+
+## 4b. Physics provenance
+
+The ball/player/environment constants are not guesses — every value is traced
+to a published source or flagged as an engineering estimate, and the
+behaviour they produce is regression-locked by numerical anchor tests. See
+[`docs/PHYSICS.md`](docs/PHYSICS.md) and the audit in
+[`docs/CRITICAL_REVIEW.md`](docs/CRITICAL_REVIEW.md).
 
 Tests whose implementation phase has not started yet are **written now** and
 marked `serving` (skipped with an explicit message). They promote to active
