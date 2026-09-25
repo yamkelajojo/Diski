@@ -95,7 +95,7 @@ class TestSprintPhysics:
     def test_sprint_distance_across_a_match_is_bounded(self):
         """150-300 m per match at full sprint (research)."""
         total = sprint_distance(top_speed=8.7, sprints_per_match=33)
-        assert 150.0 <= total <= 400.0
+        assert 150.0 <= total <= 300.0
 
 
 # ---------------------------------------------------------------------------
