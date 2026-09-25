@@ -176,6 +176,26 @@ Result: **356 tests, 257 passing, 99 skipped (serving/Windows-only),
 readiness; the dominant remaining "serving" set is exactly what Phase 1+ must
 implement.
 
+## 9. Phase 1 delivered (physical football core)
+
+Test-first held its promise end to end: the implementation (`disko/`
+package) was written *against* the contracts, and six serving gates
+(P-002, P-005, P-006, P-007, P-008, P-009) promoted to active automatically
+when `tests/_impl` exposed `World`/`Runtime` — no test edits.
+
+What landed:
+- `disko/ball.py` — physical ball (RK4 + drag crisis + Magnus + ground).
+- `disko/player.py` — bounded locomotion (accel, turn rate, speed cap).
+- `disko/world.py` — 22-player scene, fixed tick, people separation, ball
+  contacts, pitch bounds, monotonic time, goal detection + reset.
+- `disko/camera.py` — broadcast + follow cameras (simulation-independent).
+- `disko/runtime.py` — monotonic input store + bounded replay snapshots.
+
+Verified: 24 Phase-1 tests + full suite (380 collected, 287 passed,
+93 skipped, 0 failures), and the package imports standalone.
+Now: **Phase 2 (ball play — receiving, trapping, passing, shooting,
+deflection, possession)**.
+
 ## 6. Verdict
 
 **Cohesive?** Yes — one deterministic, documented contract model, one data

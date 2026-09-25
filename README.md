@@ -141,12 +141,32 @@ integration works **+** failure cases tested **+** performance measured **+**
 debug support exists **+** regression protection exists **+** manual realism
 review passes. *"It compiles" is not done.*
 
-## 6. Next phases
+## 6. Phase 1 — physical football core ✅
 
-1. **Phase 0 (current)** — foundation: this test pyramid, engine gate,
-   deterministic scenario runner, Windows packaging path.
-2. **Phase 1+** — physical football core → ball play → individual AI → team AI
-   → complete match → animation/presentation → optimisation → realism audit.
+The simulation implementation now lives in the **`disko/`** package (pure
+Python, deterministic, importable standalone) and satisfies the Phase-1 exit
+condition (§62): *"a minimal physically coherent football scene exists."*
+
+| Module | What it does |
+|---|---|
+| `disko/vec3.py` | immutable value 3-vector |
+| `disko/constants.py` | field geometry, surfaces, drag crisis, simulation dt |
+| `disko/ball.py` | physical ball (RK4, drag crisis + Magnus, ground response) |
+| `disko/player.py` | locomotion (accel bound, turn rate, speed cap) |
+| `disko/world.py` | 22-player scene, fixed tick, separation, ball contacts, bounds |
+| `disko/camera.py` | broadcast + follow cameras (simulation-independent) |
+| `disko/runtime.py` | monotonic input store + bounded replay snapshots |
+
+Pre-written serving contracts for `World.*` / `Runtime.*` **auto-activated**
+the moment `tests/_impl/__init__.py` exposed them (P-002, P-005, P-006,
+P-007, P-008, P-009), exactly as designed.
+
+## 7. Next phases
+
+1. ✅ **Phase 0** — foundation + test pyramid (PR #1).
+2. ✅ **Phase 1** — physical football core (`disko/`).
+3. **Phase 2+** — ball play → individual AI → team AI → complete match →
+   animation/presentation → optimisation → realism audit.
 
 The engine-selection gate (`docs/ENGINE_DECISION.md`) names **Unreal Engine
 5.x** as the default candidate (Chaos physics, MassEntity, Motion Matching,
