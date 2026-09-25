@@ -196,6 +196,23 @@ Verified: 24 Phase-1 tests + full suite (380 collected, 287 passed,
 Now: **Phase 2 (ball play — receiving, trapping, passing, shooting,
 deflection, possession)**.
 
+## 10. Ragdoll decision + Phase 2 (ball play)
+
+- **Ragdoll (user-directed):** adopted *as active ragdoll*, scoped correctly
+  — kinematic motion matching for locomotion/ball play (weight + control),
+  physics takeover only on supra-threshold contact impulses (falls, tackles,
+  clashes), with a bounded recovery blend. Rationale in
+  `docs/RAGDOLL_DECISION.md`; portable policy + invariants in
+  `disko/ragdoll.py` / `tests/test_ragdoll.py`. This is "use ragdoll" done
+  the way the spec's quality bar (§19, §11) requires.
+- **Phase 2 shipped:** `disko/gameplay.py` — first-touch spread
+  (CONTROL-001), purpose-weighted passes that lead a moving receiver
+  (PASS-001), pressure/weak-foot accuracy (PASS-002/003), shot kinds with
+  technique/pressure-scaled power and spin (SHOOT-001/002/003), possession
+  targeting. The 7 corresponding serving contracts auto-activated; the 5
+  DEF-* defending contracts correctly remain serving (defending is Phase 3+).
+  **405 collected, 319 passed, 86 skipped, 0 failures.**
+
 ## 6. Verdict
 
 **Cohesive?** Yes — one deterministic, documented contract model, one data

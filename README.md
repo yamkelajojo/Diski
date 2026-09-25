@@ -161,12 +161,23 @@ Pre-written serving contracts for `World.*` / `Runtime.*` **auto-activated**
 the moment `tests/_impl/__init__.py` exposed them (P-002, P-005, P-006,
 P-007, P-008, P-009), exactly as designed.
 
-## 7. Next phases
+## 7. Phases
 
 1. ✅ **Phase 0** — foundation + test pyramid (PR #1).
-2. ✅ **Phase 1** — physical football core (`disko/`).
-3. **Phase 2+** — ball play → individual AI → team AI → complete match →
-   animation/presentation → optimisation → realism audit.
+2. ✅ **Phase 1** — physical football core (`disko/`; pitch/ball/players/movement/camera).
+3. ✅ **Phase 2** — ball play (`disko/gameplay.py`; receive/trap/pass/shoot/possession).
+4. ⏭️ **Phase 3+** — individual AI → team AI → complete match →
+   animation/presentation (incl. active ragdoll) → optimisation → realism audit.
+
+### Character physics decision (active ragdoll)
+
+See **`docs/RAGDOLL_DECISION.md`**. Locomotion & ball-play stay kinematic
+(motion matching + IK + foot-planting) so movement keeps its weight and
+control; tackles/clashes/falls *exceed an impulse threshold* and transition
+the body to **active ragdoll** (physics + pose motors), then blend back to
+locomotion by a recovery window. The portable policy lives in
+`disko/ragdoll.py` (tested in `tests/test_ragdoll.py`); Phase 6 wires it to
+UE5 Physical Animation.
 
 The engine-selection gate (`docs/ENGINE_DECISION.md`) names **Unreal Engine
 5.x** as the default candidate (Chaos physics, MassEntity, Motion Matching,

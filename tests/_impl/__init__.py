@@ -11,8 +11,66 @@ from __future__ import annotations
 
 from disko.world import World
 from disko import runtime as _runtime_mod
+from disko.gameplay import (
+    Possession,
+    Shot,
+    first_touch_inaccuracy,
+    lead_vector,
+    pass_accuracy,
+    pass_weight,
+)
+from disko.vec3 import Vec3
+from disko.player import Player, PlayerProfile
 
-__all__ = ["World", "Runtime"]
+__all__ = ["World", "Runtime", "Gameplay"]
+
+
+class Gameplay:
+    """Static probe surface for the passing/shooting/control contracts
+    (PASS-*, SHOOT-*, CONTROL-001) auto-activated by Phase 2."""
+
+    @staticmethod
+    def pass_leads_receiver() -> bool:
+        from disko.vec3 import Vec3
+        p = Player(PlayerProfile(), pos=Vec3(0, 0, 0))
+        p.vel = Vec3(3.0, -2.0, 0.0)
+        lead = lead_vector(p, pass_weight(15.0), passer_pos=Vec3(-15.0, 0.0, 0.0))
+        # Predicted position differs from current position => we aim ahead.
+        return lead != p.pos
+
+    @staticmethod
+    def pass_under_pressure() -> bool:
+        return pass_accuracy(90, pressure=1.0, weak_foot_used=False) < pass_accuracy(
+            90, pressure=0.0, weak_foot_used=False
+        )
+
+    @staticmethod
+    def weak_foot_pass() -> bool:
+        return pass_accuracy(90, 0.2, weak_foot_used=True) < pass_accuracy(90, 0.2, weak_foot_used=False)
+
+    @staticmethod
+    def first_touch() -> bool:
+        good = first_touch_inaccuracy(95, 90, 0.0, 10.0)
+        poor = first_touch_inaccuracy(40, 40, 0.4, 20.0)
+        return poor > good
+
+    @staticmethod
+    def shot_composure() -> bool:
+        composed = Shot("driven", Vec3(0, 0, 0), Vec3(10, 0, 0), 90, pressure=0.0)
+        rushed = Shot("driven", Vec3(0, 0, 0), Vec3(10, 0, 0), 90, pressure=1.0)
+        return rushed.velocity().length() < composed.velocity().length()
+
+    @staticmethod
+    def shot_spin() -> bool:
+        driven = Shot("driven", Vec3(0, 0, 0), Vec3(10, 0, 0), 80)
+        finesse = Shot("finesse", Vec3(0, 0, 0), Vec3(10, 0, 0), 80)
+        return driven.spin().length() == 0.0 and finesse.spin().length() > 0.0
+
+    @staticmethod
+    def shot_pressure() -> bool:
+        free = Shot("driven", Vec3(0, 0, 0), Vec3(10, 0, 0), 80, pressure=0.0)
+        pressured = Shot("driven", Vec3(0, 0, 0), Vec3(10, 0, 0), 80, pressure=1.0)
+        return pressured.velocity().length() < free.velocity().length()
 
 
 class Runtime:
