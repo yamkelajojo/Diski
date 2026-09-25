@@ -94,6 +94,10 @@
 | Playability stats | physics-only open-net rate realistic; +pro save ⇒ real match goals | `test_playability.py` | ✅ |
 | No hidden success probability | harness contains no outcome RNG | `test_playability.py::TestNoHiddenProbabilityManipulation` | ✅ |
 | Weather–physics link | rain→surface; wind→relative drag; deterministic | `test_weather.py` | ✅ |
+| Whole-trajectory fidelity | penalty ≤0.6 s; clearance 30–60 m; corner 25–55 m | `test_trajectories.py` | ✅ |
+| Pitch geometry (Law 1) | goal/penalty/centre/corner dimensions exact | `test_pitch.py` | ✅ |
+| Simulation lab runner | seeded scenario runner + fixtures + batch statistics | `test_lab.py` | ✅ |
+| Career foundation | 11-slot formations, squads, cross-team trigger | `test_database_followups.py` | ✅ |
 
 ### 4.3 Player locomotion & identity
 

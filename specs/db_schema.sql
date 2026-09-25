@@ -132,6 +132,31 @@ CREATE TABLE IF NOT EXISTS managers (
 );
 
 -- ---------------------------------------------------------------------------
+-- SQUADS  (Spec §61 career foundation: squads, fixtures, season selection)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS squads (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    team_id       INTEGER NOT NULL REFERENCES teams(id),
+    player_id     INTEGER NOT NULL REFERENCES players(id),
+    formation_id  INTEGER NOT NULL REFERENCES formations(id),
+    match_id      INTEGER REFERENCES matches(id),   -- NULL = default/career squad
+    UNIQUE (team_id, player_id, match_id)
+);
+
+-- Cross-team guard: a squad may only register players who belong to the
+-- squad's team (data-integrity trigger; Spec §61 squads without corruption).
+CREATE TRIGGER IF NOT EXISTS trg_squads_team_guard
+BEFORE INSERT ON squads
+FOR EACH ROW
+WHEN NEW.match_id IS NULL
+BEGIN
+    SELECT CASE
+        WHEN (SELECT team_id FROM players WHERE id = NEW.player_id) <> NEW.team_id
+        THEN RAISE(ABORT, 'squad player must belong to the squad team')
+    END;
+END;
+
+-- ---------------------------------------------------------------------------
 -- FORMATIONS & TACTICS  (Spec §10 tactics, §20 tactical system)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS formations (
@@ -144,10 +169,11 @@ CREATE TABLE IF NOT EXISTS formation_slots (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     formation_id  INTEGER NOT NULL REFERENCES formations(id),
     position_id   INTEGER NOT NULL REFERENCES positions(id),
-    role_name     TEXT    NOT NULL,          -- e.g. 'LW', 'DM', 'CB'
+    role_name     TEXT    NOT NULL,          -- e.g. 'LW', 'DM', 'CB' (may repeat: two CBs)
+    slot_number   INTEGER NOT NULL CHECK (slot_number BETWEEN 1 AND 11),
     x_offset      REAL    NOT NULL DEFAULT 0.0,
     y_offset      REAL    NOT NULL DEFAULT 0.0,
-    UNIQUE (formation_id, role_name)
+    UNIQUE (formation_id, slot_number)
 );
 
 CREATE TABLE IF NOT EXISTS tactics (
@@ -254,3 +280,21 @@ INSERT OR IGNORE INTO sim_scenarios (name, seed, participants, phase, descriptio
     ('counterpress',        7,  6, 'transition', 'Immediate press after losing possession'),
     ('switch of play',      8,  8, 'attacking', 'Switching the point of attack'),
     ('wet pitch',           9,  8, 'environment','Wet surface conditions');
+
+-- ---------------------------------------------------------------------------
+-- FORMATION SLOTS — reference 4-3-3 starting XI (positions: 1 GK, 2 DEF,
+-- 3 MID, 4 FWD). Every other formation is added through the content pipeline
+-- (verified by tests/test_database_followups.py).
+-- ---------------------------------------------------------------------------
+INSERT OR IGNORE INTO formation_slots (formation_id, position_id, role_name, slot_number, x_offset, y_offset) VALUES
+    (1, 1, 'GK', 1, -2.5,  0.0),
+    (1, 2, 'LB', 2,  1.0,  6.0),
+    (1, 2, 'CB', 3,  0.5,  1.5),
+    (1, 2, 'CB', 4,  0.5, -1.5),
+    (1, 2, 'RB', 5,  1.0, -6.0),
+    (1, 3, 'DM', 6,  3.5,  0.0),
+    (1, 3, 'CM', 7,  4.5,  3.0),
+    (1, 3, 'CM', 8,  4.5, -3.0),
+    (1, 4, 'LW', 9,  5.5,  5.0),
+    (1, 4, 'ST', 10, 6.5,  0.0),
+    (1, 4, 'RW', 11, 5.5, -5.0);

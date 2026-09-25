@@ -94,14 +94,28 @@ faking them.
 
 The honest backlog that this critique surfaced:
 
-1. Add DB tests for manager→tactic and squad→formation revalidation flows
-   (§61 career foundation).
+1. ~~Add DB tests for manager→tactic and squad→formation revalidation flows~~
+   **DONE** — `test_database_followups.py` (squads table + cross-team trigger,
+   11-slot formation validation).
 2. Add a crossbar/post torque model with its own test before Phase 2/5.
+   (still open — requires the goal-frame model)
 3. Add negative-Magnus / seam-wobble model when free kicks are implemented
-   (corner kick / knuckleball fidelity).
-4. Pin pinned-version CI (GitHub Actions) exercising Linux + Windows.
-5. Add a fixtures corpus (10–20 canonical state JSONs) as fast non-Python
-   fixtures for the future engine port.
+   (corner kick / knuckleball fidelity — still open).
+4. ~~Pin pinned-version CI (GitHub Actions) exercising Linux + Windows~~
+   **DONE** — `.github/workflows/disko-tests.yml` (requirement-audit gate +
+   Linux + Windows test matrices).
+5. ~~Add a fixtures corpus (canonical state JSONs)~~
+   **DONE** — `tests/fixtures/scenarios/*.json` + `test_lab.py` runner.
+
+New items surfaced this pass:
+
+6. Pin quantitative research sources in-tree (a `docs/REFERENCES.md` with DOIs
+   so every anchor is reproducible offline).
+7. Whole-trajectory anchors currently validate shape/hang-time/range; next
+   step is broadcast-replay trajectory reconstruction (frame-by-frame
+   position error vs a real tracked shot) — higher-fidelity, more work.
+8. Add a second formation's seed slots (4-4-2 or 5-3-2) so the 11-slot
+   validation covers more than the single 4-3-3 reference.
 
 Each becomes a ticket, and each ticket's first deliverable is a failing test.
 

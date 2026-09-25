@@ -100,7 +100,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 | `test_ball.py` | BALL-PHY-001..006 + property invariants |
 | `test_physics_validation.py` | quantitative anchors vs published research (Asai, Goff & Carré, IAW) |
 | `test_playability.py` | statistical playability: real goal rates emerge from physics+geometry (no scripted saves) |
+| `test_trajectories.py` | whole-flight validation: penalty/clearance/corner/pass vs research |
 | `test_weather.py` | deterministic weather: rain→surface, wind→relative drag |
+| `test_pitch.py` | Laws-of-the-Game pitch geometry + surface data-drivenness |
+| `test_lab.py` | deterministic simulation-lab runner + fixtures + batch statistics |
+| `test_database_followups.py` | career foundation: 11-slot formations, squads, revalidation |
 | `test_player.py` | PLAYER-LOC-001..005 + identity divergence |
 | `test_engine_gate.py` | E-001..E-007 engine-selection gate |
 | `test_performance.py` | explicit budgets, micro-benchmarks, cache bounds |
