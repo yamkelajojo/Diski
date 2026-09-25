@@ -1,12 +1,9 @@
-"""Player profile + physical body (Phase 1 locomotion).
+"""Player profile + physical body.
 
-A player is a steering body with ordered speed/heading constraints:
-    1. linear acceleration bound (cannot instantly reach sprint speed),
-    2. speed / agility / balance dependent turn rate,
-    3. hard maximum speed.
-
-The profile mirrors the DB attribute structure (§13): acceleration,
-sprint_speed, agility, balance, strength, stamina, jumping, recovery.
+Phase 1 delivered the physical body (bounded locomotion). Phase 3 extends the
+profile to carry the FULL §13 attribute set — physical (S.I. for locomotion),
+technical, mental and behavioural (0..100 ratings) — so personality, decision
+and perception systems have real data to work with, mirroring the DB schema.
 """
 from __future__ import annotations
 
@@ -14,36 +11,84 @@ import math
 
 from disko.vec3 import Vec3
 
-DEFAULT_MAX_SPEED = 8.5   # m/s (typical sprint)
+DEFAULT_MAX_SPEED = 8.5   # m/s
 DEFAULT_ACCEL = 6.0       # m/s^2
 
 
+def _rating(attrs: dict, key: str, default: float = 65.0) -> float:
+    return float(attrs.get(key, default))
+
+
 class PlayerProfile:
-    def __init__(self, **attrs):
+    """A player's full attribute set (§13).
+
+    Physical fields are S.I. (m/s, m/s^2); technical/mental/behavioural
+    fields are 0..100 ratings. Unknown keys are accepted and normalised.
+    """
+
+    def __init__(self, name: str = "", **attrs):
+        self.name = name
+        # -- physical (S.I.) -------------------------------------------------
         self.acceleration = float(attrs.get("acceleration", DEFAULT_ACCEL))
         self.sprint_speed = float(attrs.get("sprint_speed", DEFAULT_MAX_SPEED))
-        self.agility = float(attrs.get("agility", 0.7))
-        self.balance = float(attrs.get("balance", 0.7))
-        self.strength = float(attrs.get("strength", 0.7))
-        self.stamina = float(attrs.get("stamina", 0.7))
-        self.jumping = float(attrs.get("jumping", 0.7))
-        self.recovery = float(attrs.get("recovery", 0.7))
+        self.agility = _rating(attrs, "agility", 70)
+        self.balance = _rating(attrs, "balance", 70)
+        self.strength = _rating(attrs, "strength", 70)
+        self.stamina = _rating(attrs, "stamina", 70)
+        self.jumping = _rating(attrs, "jumping", 70)
+        self.recovery = _rating(attrs, "recovery", 70)
 
+        # -- technical (0..100) ---------------------------------------------
+        self.first_touch = _rating(attrs, "first_touch")
+        self.passing = _rating(attrs, "passing")
+        self.crossing = _rating(attrs, "crossing")
+        self.finishing = _rating(attrs, "finishing")
+        self.ball_striking = _rating(attrs, "ball_striking")
+        self.dribbling = _rating(attrs, "dribbling")
+        self.weak_foot = _rating(attrs, "weak_foot")
+        self.tackling = _rating(attrs, "tackling")
+        self.heading = _rating(attrs, "heading")
+
+        # -- mental (0..100) -------------------------------------------------
+        self.composure = _rating(attrs, "composure")
+        self.anticipation = _rating(attrs, "anticipation")
+        self.positioning = _rating(attrs, "positioning")
+        self.vision = _rating(attrs, "vision")
+        self.decision_speed = _rating(attrs, "decision_speed")
+        self.risk_tolerance = _rating(attrs, "risk_tolerance")
+        self.concentration = _rating(attrs, "concentration")
+        self.aggression = _rating(attrs, "aggression")
+        self.creativity = _rating(attrs, "creativity")
+        self.discipline = _rating(attrs, "discipline")
+
+        # -- behavioural tendencies (0..100) ---------------------------------
+        self.passing_risk = _rating(attrs, "passing_risk")
+        self.dribbling_tendency = _rating(attrs, "dribbling_tendency")
+        self.shooting_tendency = _rating(attrs, "shooting_tendency")
+        self.pressing_intensity = _rating(attrs, "pressing_intensity")
+        self.defensive_aggression = _rating(attrs, "defensive_aggression")
+        self.positional_discipline = _rating(attrs, "positional_discipline")
+        self.preferred_foot = attrs.get("preferred_foot", "Right")
+
+    # -- helpers -------------------------------------------------------------
     @property
     def max_speed(self) -> float:
         return self.sprint_speed
 
     @property
     def turn_rate(self) -> float:
-        return 2.0 * self.agility
+        return 2.0 * (self.agility / 100.0)
+
+    def rating(self, attr: str) -> float:
+        """Generic attribute lookup by name (personality / decision use)."""
+        return float(getattr(self, attr))
 
 
 def max_turn_rate(profile: PlayerProfile, speed: float) -> float:
-    """Speed/agility-dependent turn rate (rad/s); tightens at speed."""
     if speed <= 0.05:
-        return 8.0 * profile.agility
+        return 8.0 * (profile.agility / 100.0)
     cap = profile.turn_rate
-    dynamic = (profile.acceleration / max(speed, 0.05)) * profile.agility
+    dynamic = (profile.acceleration / max(speed, 0.05)) * (profile.agility / 100.0)
     return min(cap, dynamic)
 
 
@@ -58,8 +103,6 @@ class Player:
         return self.vel.horizontal().length()
 
     def step(self, dt: float, desired: Vec3) -> None:
-        """Advance toward `desired` (a world-space velocity) subject to
-        acceleration and turn-rate constraints."""
         desired_speed = desired.length()
         max_change = self.profile.acceleration * dt
         max_dir = max_turn_rate(self.profile, self.speed()) * dt

@@ -213,6 +213,39 @@ deflection, possession)**.
   DEF-* defending contracts correctly remain serving (defending is Phase 3+).
   **405 collected, 319 passed, 86 skipped, 0 failures.**
 
+## 11. Phase 3 delivered (individual AI)
+
+- **Scope (Spec §62):** perception, utility + personality-driven decision
+  making, the full §13 player profile, off-ball movement, and defensive
+  intelligence — so AI players can play football *without hardcoded
+  choreography*. No team tactics/goalkeeper/match-rules yet (that is Phase 4).
+- **Perception** (`disko/perception.py`): FOV cone `in_field_of_view`,
+  `occludes` path-blocking (a blocker lying on the sight-line scales latency,
+  not a hard sight toggle), `reaction_latency` (distance + FOV + occlusion),
+  `information_latency` (perception→response floor), distance bands grade the
+  AI's update rate (§55).
+- **Decision** (`disko/decision.py`): `Candidate` + weighted `utility`,
+  `Situation` carries score/time **and** an `urgency` term so losing-late
+  shifts risk appetite through a per-action `RISK_BIAS` `context_shift`;
+  `decide()` recovers the winning action, `utility_scores` map, and a
+  human-readable `reason()` (decomposes the chosen decision for debugging).
+  Earlier flat weights made `pass` dominate every profile — rebalanced with
+  identity-first coefficients so a conservative 50-vision player dribbles
+  while a creative 95-vision player passes (PLAYER-ID-001).
+- **Personality** (`disko/player.py`): full §13 physical + behavioural
+  attribute set, decision weights derived from declared personality.
+- **Off-ball** (`disko/offball.py`): support positioning, checking runs,
+  run-behind, drag-clear, width/depth structure — deterministic per seed.
+- **Defending** (`disko/defending.py`): threat angle ordering, contain,
+  double-chase, collective line step — consistent with the 5 DEF-* contacts
+  that now serve (`first_touch_contact`, `slide_tackle_contact`).
+- **Result:** all 23 Phase-3 tests pass; every Phase-3 serving contract
+  auto-activated (`Perception.occlusion`, `DecisionEngine.utility_scores` /
+  `decision_reason` / `risk_reward`, `Gameplay.first_touch_contact` /
+  `slide_tackle_contact`). Remaining skips are Phase-4+ (team tactics,
+  goalkeeping, match rules, crowd, weather, render, engine gate, packaging).
+  **428 collected, 364 passed, 64 skipped, 0 failures.**
+
 ## 6. Verdict
 
 **Cohesive?** Yes — one deterministic, documented contract model, one data

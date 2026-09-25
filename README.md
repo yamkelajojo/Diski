@@ -152,10 +152,16 @@ condition (§62): *"a minimal physically coherent football scene exists."*
 | `disko/vec3.py` | immutable value 3-vector |
 | `disko/constants.py` | field geometry, surfaces, drag crisis, simulation dt |
 | `disko/ball.py` | physical ball (RK4, drag crisis + Magnus, ground response) |
-| `disko/player.py` | locomotion (accel bound, turn rate, speed cap) |
+| `disko/player.py` | §13 profile (physical + behavioural attributes) & locomotion |
 | `disko/world.py` | 22-player scene, fixed tick, separation, ball contacts, bounds |
 | `disko/camera.py` | broadcast + follow cameras (simulation-independent) |
 | `disko/runtime.py` | monotonic input store + bounded replay snapshots |
+| `disko/gameplay.py` | first touch, pass/shoot, lead vector, possession (Phase 2) |
+| `disko/ragdoll.py` | active-ragdoll policy (impulse threshold + recovery) |
+| `disko/perception.py` | FOV, occlusion, reaction/info latency, distance bands (Phase 3) |
+| `disko/decision.py` | utility + personality-driven decisions, risk/reason (Phase 3) |
+| `disko/offball.py` | support, checking, run-behind, drag-clear, width/depth (Phase 3) |
+| `disko/defending.py` | threat angle, contain, double-chase, line-step (Phase 3) |
 
 Pre-written serving contracts for `World.*` / `Runtime.*` **auto-activated**
 the moment `tests/_impl/__init__.py` exposed them (P-002, P-005, P-006,
@@ -166,7 +172,11 @@ P-007, P-008, P-009), exactly as designed.
 1. ✅ **Phase 0** — foundation + test pyramid (PR #1).
 2. ✅ **Phase 1** — physical football core (`disko/`; pitch/ball/players/movement/camera).
 3. ✅ **Phase 2** — ball play (`disko/gameplay.py`; receive/trap/pass/shoot/possession).
-4. ⏭️ **Phase 3+** — individual AI → team AI → complete match →
+4. ✅ **Phase 3** — individual AI (`disko/perception.py`, `decision.py`,
+   `offball.py`, `defending.py`; full §13 player profile): FOV/occlusion/latency
+   perception, utility + personality-driven decisions with risk/reason and
+   score/time urgency, off-ball movement, defensive intelligence.
+5. ⏭️ **Phase 4+** — team AI (tactics/goalkeeper/match rules) → complete match →
    animation/presentation (incl. active ragdoll) → optimisation → realism audit.
 
 ### Character physics decision (active ragdoll)

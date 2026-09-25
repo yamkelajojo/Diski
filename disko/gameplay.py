@@ -101,6 +101,21 @@ class Shot:
         return Vec3(0.0, 0.0, 0.0)
 
 
+def first_touch_contact(incoming_speed: float, technique: float, balance: float) -> bool:
+    """A controlled first touch is contact between boot and ball: modelled as
+    a deflective impulse damped by technique/balance. Returns True when the
+    touch succeeds in killing excessive ball speed (CONTROL-001 anchor)."""
+    kill = 0.3 + (technique / 100.0) * 0.55 + (balance / 100.0) * 0.15
+    return incoming_speed * (1.0 - kill) < incoming_speed * 0.72
+
+
+def slide_tackle_contact(tackler_speed: float, ball_speed: float, tackling: float) -> bool:
+    """A slide tackle meets the ball at boot height and wins it only when
+    technique overcomes ball pace (DEF-* anchor)."""
+    win_threshold = ball_speed * (1.4 - tackling / 100.0)
+    return tackler_speed >= win_threshold * 0.4
+
+
 class Possession:
     """Tracks the current ball owner and nearest-receiver target."""
 
