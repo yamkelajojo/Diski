@@ -33,6 +33,7 @@ from disko.footedness import choose_foot
 from disko.gameplay import lead_vector, pass_weight
 from disko.goalkeeper import threat_position
 from disko.match import MatchClock
+from disko.moments import PlayerMoments
 from disko.phase import TransitionOracle
 from disko.player import Player, PlayerProfile
 from disko.referee import contact_event, is_offside
@@ -163,6 +164,10 @@ class MatchEngine:
         self._captain = {team.side: self._pick_captain(team)
                          for team in (self.home, self.away)}
         self._replay_director = None       # lazily built at full time
+        # -- Phase 8: per-player activity (distance + busy-zones) -------------
+        self._moments = {
+            team.side: {slot: PlayerMoments() for slot in team.players}
+            for team in (self.home, self.away)}
         self._report = MatchReport()
         self._subs_left = {team.side: True for team in (self.home, self.away)}
 
@@ -402,6 +407,8 @@ class MatchEngine:
             behind = (k.pos.x - team.goal_x) * sign
             if behind > 1.0 or behind < -6.0:
                 k.pos = Vec3(team.goal_x - sign * max(-6.0, min(1.0, behind)), k.pos.y, k.pos.z)
+            self._moments[team.side][0].record(k.pos, k.speed(), AI_DT,
+                                               team.attacking_right)
 
     # -- team AI --------------------------------------------------------------
     def _tick_team(self, team: TeamState, produced) -> None:
@@ -435,6 +442,9 @@ class MatchEngine:
 
             self._move_by_action(team, slot, action, ball, is_carrier)
             self._fatigue_step(team, slot, action, p, exec_prof)
+            # Phase 8: record this player's activity (busy-zone + distance)
+            self._moments[team.side][slot].record(
+                p.pos, p.speed(), AI_DT, team.attacking_right)
 
     @staticmethod
     def _desired_positions(team: TeamState, ball: Vec3, in_possession: bool) -> dict:
@@ -478,6 +488,8 @@ class MatchEngine:
         p = team.players[slot]
         p.step(AI_DT, (desired - p.pos).horizontal() * 1.2)
         self._fatigue_step(team, slot, "reposition", p, team.profiles[slot])
+        self._moments[team.side][slot].record(p.pos, p.speed(), AI_DT,
+                                              team.attacking_right)
 
     def _chase(self, team: TeamState, slot: int, ball: Vec3) -> None:
         p = team.players[slot]
@@ -1008,7 +1020,22 @@ class MatchEngine:
         stats["minutes"] = round(self.clock.minute, 1)
         stats["fatigue_home"] = round(self._mean_fatigue(self.home), 3)
         stats["fatigue_away"] = round(self._mean_fatigue(self.away), 3)
+        stats["player_stats"] = self._player_statistics()
         return stats
+
+    def _player_statistics(self) -> dict:
+        """Phase 8: per-player match activity — distance covered (km) and the
+        busiest zone, for the match-screen stat dive."""
+        out = {}
+        for side, team in (("home", self.home), ("away", self.away)):
+            out[side] = {}
+            for slot, moments in self._moments[side].items():
+                out[side][str(slot)] = {
+                    "distance_km": round(moments.distance_m / 1000.0, 2),
+                    "sprints": moments.sprints,
+                    "dominant_zone": moments.dominant_zone(),
+                }
+        return out
 
     @staticmethod
     def _mean_fatigue(team: TeamState) -> float:

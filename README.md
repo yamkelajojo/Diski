@@ -187,6 +187,8 @@ condition (§62): *"a minimal physically coherent football scene exists."*
 | `disko/coordination.py` | leader-driven tactical adjustment, reformation, re-positioning (Phase 7) |
 | `disko/replays.py` | cinematic replay director — legal shot list + slow-mo speed ramp (Phase 7) |
 | `disko/analytics.py` | dependency-light SPADL/xG/xT/VAEP port (cross-validated vs socceraction) (Phase 7) |
+| `disko/motion.py` | field/pace feel metrics + sprint physics + per-position distance budgets (Phase 8) |
+| `disko/moments.py` | per-player zone-occupancy/distance/sprint accumulation (Phase 8) |
 
 Pre-written serving contracts for `World.*` / `Runtime.*` **auto-activated**
 the moment `tests/_impl/__init__.py` exposed them (P-002, P-005, P-006,
@@ -245,7 +247,15 @@ P-007, P-008, P-009), exactly as designed.
    the UE5 camera), `disko/analytics.py` (dependency-light SPADL/xG/xT/VAEP
    port, **cross-validated against the real `socceraction`** in
    `tests/test_phase7_cross_validation.py`). 647 passed / 40 skipped.
-9. ⏭️ **Phase 6b** — animation/presentation (crowd, render, audio, weather,
+9. ✅ **Phase 8 (field/pace balance + player activity)** — `disko/motion.py`
+   (research-grounded pace feel metrics: half-pitch sprint 5–9 s, full
+   length 10–18 s, width 6–11 s at elite 8.3–10.3 m/s; two-phase accel→cruise
+   sprint physics; per-position distance budgets GK 2–5 / CB 7–9.2 / FB·W
+   9–11 / CM 9–12 / ST 8–10 km; ~33 sprints/match at 150–300 m full-sprint),
+   `disko/moments.py` (per-player 3×3 zone-occupancy accumulator + distance +
+   sprint count, exposed in `MatchEngine.statistics()["player_stats"]` with
+   `distance_km` + `dominant_zone` per player). 672 passed / 40 skipped.
+10. ⏭️ **Phase 6b** — animation/presentation (crowd, render, audio, weather,
    lighting; motion matching incl. active ragdoll; UE5 camera binding for
    `disko/replays.py`) → optimisation → realism audit. Research map in
    `docs/RESEARCH_LIBRARIES.md`.
