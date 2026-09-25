@@ -146,6 +146,36 @@ models**, not the shipped renderer/crowd-renderer. GPU measurements, actual
 foliage shaders, and real reaction-latency tuning stay *serving* and lift the
 moment their implementation lands. That is the intended Phase-6 boundary.
 
+## 8. Goal-frame, offside, passing, shadows & integration pass
+
+Another user-requested widening, again test-only:
+
+- **Correctness fix** in the schema: the Spec §13 physical list has 8
+  ratings but the DB only carried 7 — `sprint_speed` was missing. Restored,
+  plus the two qualitative behavioural fields (`preferred_shooting_zones`,
+  `preferred_movement_patterns`) as data-driven JSON. Tests updated.
+- **Goal-frame physics contracts**: post/crossbar deflection (no energy
+  gain, physical reflection, can still carry in), net catch-and-retain
+  (never tunnels — P-004), keeper parry impulse (reverses, conserves energy).
+  `test_match_rules.py`.
+- **Offside geometry + match clock**: halves with stoppage time, half-time
+  transition, monotonic match time, goal/event recording.
+  `test_match_rules.py`.
+- **Passing detail**: distance-weighted pass power, pressure-driven accuracy
+  spread, weak-foot penalty, through-balls targeting predicted receiver
+  position. `tests/_harness/pass_shoot.py` + `test_match_rules.py`.
+- **Shadows/lighting**: shadow length as a function of solar elevation
+  growing across a sunset match, night floodlights, rendering-simulated
+  independence. `test_shadows.py`.
+- **Integration**: an emergent pass→through→shot→post→keeper chain and a
+  mini-match proving build-up passes dwarf shots while the clock concludes.
+  `test_integration.py`.
+
+Result: **356 tests, 257 passing, 99 skipped (serving/Windows-only),
+0 failures.** This satisfies the flat-detail checklist raised for Phase-1
+readiness; the dominant remaining "serving" set is exactly what Phase 1+ must
+implement.
+
 ## 6. Verdict
 
 **Cohesive?** Yes — one deterministic, documented contract model, one data

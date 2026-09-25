@@ -112,6 +112,12 @@
 | Rendering tiers | 4 tiers; hardware RT Ultra-only; sim identical across tiers | `test_rendering.py` | ✅ |
 | AI behavioural detail | perception regions, utility+reason, identity divergence, phase probes | `test_ai_detail.py` | ✅ (contracts) |
 | More scenarios | clearance + rebound added to lab registry & fixtures | `test_lab.py`, `tests/fixtures/` | ✅ |
+| Goal-frame physics | post/crossbar deflection + net never tunnels + keeper parry | `test_match_rules.py` | ✅ |
+| Offside & match rules | offside geometry + match clock (halves, added time, monotonic) | `test_match_rules.py` | ✅ |
+| Passing detail | distance-weighted pass, pressure accuracy, weak foot, through balls | `test_match_rules.py::TestPassingDetail` | ✅ |
+| Shadows & lighting | shadow length tracks sun; night has no sun shadows | `test_shadows.py` | ✅ |
+| Integration | pass→through→shot→post→keeper chain; mini-match pace/build-up | `test_integration.py` | ✅ |
+| Player attributes (full §13) | sprint_speed restored; 8 physical + qualitative behavioural JSON | `test_database.py`, schema | ✅ |
 
 ### 4.3 Player locomotion & identity
 

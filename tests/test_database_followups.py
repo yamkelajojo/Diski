@@ -66,10 +66,10 @@ class TestRevalidation:
     def test_player_must_belong_to_squad_team(self, db):
         """A squad row referencing a player from a different team must be
         rejected by the schema trigger (cross-team squads are corruption)."""
-        attrs = ", ".join(str(50) for _ in range(32))
+        attrs = ", ".join(str(50) for _ in range(33))
         db.execute(
             f"INSERT INTO players (team_id, name, shirt_number, preferred_foot, position_id,"
-            f" acceleration, agility, balance, strength, stamina, jumping, recovery,"
+            f" acceleration, sprint_speed, agility, balance, strength, stamina, jumping, recovery,"
             f" first_touch, passing, crossing, finishing, ball_striking, dribbling, weak_foot,"
             f" tackling, heading, composure, anticipation, positioning, vision, decision_speed,"
             f" risk_tolerance, concentration, aggression, creativity, discipline, passing_risk,"
@@ -103,10 +103,10 @@ class TestCareerFoundation:
     """Spec §61: the model must not prevent squads/fixtures/progression later."""
 
     def test_squad_table_accepts_default_squads(self, db):
-        attrs = ", ".join(str(50) for _ in range(32))
+        attrs = ", ".join(str(50) for _ in range(33))
         db.execute(
             f"INSERT INTO players (team_id, name, shirt_number, preferred_foot, position_id,"
-            f" acceleration, agility, balance, strength, stamina, jumping, recovery,"
+            f" acceleration, sprint_speed, agility, balance, strength, stamina, jumping, recovery,"
             f" first_touch, passing, crossing, finishing, ball_striking, dribbling, weak_foot,"
             f" tackling, heading, composure, anticipation, positioning, vision, decision_speed,"
             f" risk_tolerance, concentration, aggression, creativity, discipline, passing_risk,"

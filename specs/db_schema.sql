@@ -77,8 +77,9 @@ CREATE TABLE IF NOT EXISTS players (
     preferred_foot TEXT   NOT NULL CHECK (preferred_foot IN ('Left','Right','Both')),
     position_id   INTEGER NOT NULL REFERENCES positions(id),
 
-    -- physical
+    -- physical (Spec §13 — all 8 ratings, 0..100)
     acceleration  INTEGER NOT NULL CHECK (acceleration BETWEEN 0 AND 100),
+    sprint_speed  INTEGER NOT NULL CHECK (sprint_speed BETWEEN 0 AND 100),
     agility       INTEGER NOT NULL CHECK (agility      BETWEEN 0 AND 100),
     balance       INTEGER NOT NULL CHECK (balance      BETWEEN 0 AND 100),
     strength      INTEGER NOT NULL CHECK (strength     BETWEEN 0 AND 100),
@@ -116,6 +117,10 @@ CREATE TABLE IF NOT EXISTS players (
     pressing_intensity    INTEGER NOT NULL CHECK (pressing_intensity BETWEEN 0 AND 100),
     defensive_aggression  INTEGER NOT NULL CHECK (defensive_aggression BETWEEN 0 AND 100),
     positional_discipline INTEGER NOT NULL CHECK (positional_discipline BETWEEN 0 AND 100),
+    -- qualitative behavioural profile stored as JSON (data-driven, Spec §13):
+    -- {"preferred_shooting_zones": [...], "preferred_movement_patterns": [...]}
+    preferred_shooting_zones      TEXT NOT NULL DEFAULT '[]',
+    preferred_movement_patterns   TEXT NOT NULL DEFAULT '[]',
 
     UNIQUE (team_id, shirt_number)
 );

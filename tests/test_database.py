@@ -86,8 +86,8 @@ class TestSchemaEntities:
         }
         groups = {
             "physical": {
-                "acceleration", "agility", "balance", "strength",
-                "stamina", "jumping", "recovery",
+                "acceleration", "sprint_speed", "agility", "balance",
+                "strength", "stamina", "jumping", "recovery",
             },
             "technical": {
                 "first_touch", "passing", "crossing", "finishing",
@@ -102,7 +102,8 @@ class TestSchemaEntities:
             "behavioural": {
                 "passing_risk", "dribbling_tendency", "shooting_tendency",
                 "pressing_intensity", "defensive_aggression",
-                "positional_discipline",
+                "positional_discipline", "preferred_shooting_zones",
+                "preferred_movement_patterns",
             },
         }
         for group, attrs in groups.items():
@@ -176,14 +177,14 @@ class TestConstraints:
         with pytest.raises(sqlite3.IntegrityError):
             db.execute(
                 "INSERT INTO players (team_id, archetype_id, name, shirt_number, preferred_foot,"
-                " position_id, acceleration, agility, balance, strength, stamina, jumping, recovery,"
+                " position_id, acceleration, sprint_speed, agility, balance, strength, stamina, jumping, recovery,"
                 " first_touch, passing, crossing, finishing, ball_striking, dribbling, weak_foot,"
                 " tackling, heading, composure, anticipation, positioning, vision, decision_speed,"
                 " risk_tolerance, concentration, aggression, creativity, discipline, passing_risk,"
                 " dribbling_tendency, shooting_tendency, pressing_intensity, defensive_aggression,"
                 " positional_discipline)"
                 " VALUES (1, NULL, 'X', 1, 'Diagonal', 1,"
-                " 50,50,50,50,50,50,50, 50,50,50,50,50,50,50, 50,50,"
+                " 50,50,50,50,50,50,50,50, 50,50,50,50,50,50,50, 50,50,"
                 " 50,50,50,50,50,50,50,50,50,50, 50,50,50,50,50,50)"
             )
 
@@ -191,14 +192,14 @@ class TestConstraints:
         with pytest.raises(sqlite3.IntegrityError):
             db.execute(
                 "INSERT INTO players (team_id, archetype_id, name, shirt_number, preferred_foot,"
-                " position_id, acceleration, agility, balance, strength, stamina, jumping, recovery,"
+                " position_id, acceleration, sprint_speed, agility, balance, strength, stamina, jumping, recovery,"
                 " first_touch, passing, crossing, finishing, ball_striking, dribbling, weak_foot,"
                 " tackling, heading, composure, anticipation, positioning, vision, decision_speed,"
                 " risk_tolerance, concentration, aggression, creativity, discipline, passing_risk,"
                 " dribbling_tendency, shooting_tendency, pressing_intensity, defensive_aggression,"
                 " positional_discipline)"
                 " VALUES (1, NULL, 'X', 100, 'Right', 2,"
-                " 50,50,50,50,50,50,50, 50,50,50,50,50,50,50, 50,50,"
+                " 50,50,50,50,50,50,50,50, 50,50,50,50,50,50,50, 50,50,"
                 " 50,50,50,50,50,50,50,50,50,50, 50,50,50,50,50,50)"
             )
 
@@ -212,14 +213,14 @@ class TestConstraints:
         with pytest.raises(sqlite3.IntegrityError):
             db.execute(
                 "INSERT INTO players (team_id, archetype_id, name, shirt_number, preferred_foot,"
-                " position_id, acceleration, agility, balance, strength, stamina, jumping, recovery,"
+                " position_id, acceleration, sprint_speed, agility, balance, strength, stamina, jumping, recovery,"
                 " first_touch, passing, crossing, finishing, ball_striking, dribbling, weak_foot,"
                 " tackling, heading, composure, anticipation, positioning, vision, decision_speed,"
                 " risk_tolerance, concentration, aggression, creativity, discipline, passing_risk,"
                 " dribbling_tendency, shooting_tendency, pressing_intensity, defensive_aggression,"
                 " positional_discipline)"
                 " VALUES (9999, NULL, 'X', 5, 'Right', 1,"
-                " 50,50,50,50,50,50,50, 50,50,50,50,50,50,50, 50,50,"
+                " 50,50,50,50,50,50,50,50, 50,50,50,50,50,50,50, 50,50,"
                 " 50,50,50,50,50,50,50,50,50,50, 50,50,50,50,50,50)"
             )
 
@@ -229,14 +230,14 @@ class TestConstraints:
 # ---------------------------------------------------------------------------
 PARAM_QUERY = {
     "players": "INSERT INTO players (team_id, archetype_id, name, shirt_number, preferred_foot, position_id,"
-               " acceleration, agility, balance, strength, stamina, jumping, recovery,"
+               " acceleration, sprint_speed, agility, balance, strength, stamina, jumping, recovery,"
                " first_touch, passing, crossing, finishing, ball_striking, dribbling, weak_foot,"
                " tackling, heading, composure, anticipation, positioning, vision, decision_speed,"
                " risk_tolerance, concentration, aggression, creativity, discipline, passing_risk,"
                " dribbling_tendency, shooting_tendency, pressing_intensity, defensive_aggression,"
                " positional_discipline)"
                " VALUES (?, NULL, ?, ?, ?, ?,"
-               " ?, ?, ?, ?, ?, ?, ?,"
+               " ?, ?, ?, ?, ?, ?, ?, ?,"
                " ?, ?, ?, ?, ?, ?, ?, ?, ?,"
                " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
                " ?, ?, ?, ?, ?, ?)",
@@ -257,9 +258,9 @@ class TestContentPipeline:
         assert after == before + 1
 
     def test_new_player_can_be_added_without_code_change(self, db):
-        # 32 integer attribute values covering physical(7), technical(9),
+        # 32 integer attribute values covering physical(8), technical(9),
         # mental(10) and behavioural(6) groups (Spec §13).
-        valid_attrs = tuple(50 for _ in range(32))
+        valid_attrs = tuple(50 for _ in range(33))
         db.execute(
             PARAM_QUERY["players"],
             (1, "Test Player", 9, "Right", 2, *valid_attrs),
