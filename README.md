@@ -170,6 +170,9 @@ condition (§62): *"a minimal physically coherent football scene exists."*
 | `disko/match.py` | match clock, halves + added time, late-game context (Phase 4) |
 | `disko/shot_knowledge.py` | source-annotated shot speeds + rev-derived spin/curve (Phase 4) |
 | `disko/aerial.py` | arrival windows, volley/header timing, duels, crosses (Phase 4) |
+| `disko/brain.py` | team brain: phase→tactics→individual decisions, LOD tiers (§55) (Phase 5) |
+| `disko/match_engine.py` | deterministic 22-player match loop (physics + AI + GK + referee) (Phase 5) |
+| `disko/simlab.py` | simulation lab — thousands of seeded matches, pathologies, soak (Phase 5) |
 
 Pre-written serving contracts for `World.*` / `Runtime.*` **auto-activated**
 the moment `tests/_impl/__init__.py` exposed them (P-002, P-005, P-006,
@@ -191,8 +194,16 @@ P-007, P-008, P-009), exactly as designed.
    transition windows, team formations/compactness/width, goalkeeping,
    match law, and source-annotated shot/bend + aerial timing. Research in
    `docs/GAME_INTELLIGENCE_RESEARCH.md`.
-6. ⏭️ **Phase 5+** — full-match integration (SimLab batch runs) →
-   animation/presentation (incl. active ragdoll) → optimisation → realism audit.
+6. ✅ **Phase 5** — complete match (`disko/brain.py`, `disko/match_engine.py`,
+   `disko/simlab.py`): a deterministic, legal, 22-player match — LOD-tiered
+   team AI, fatigue-degraded execution, physical ball, goalkeeper saves,
+   offside geometry, context fouls, match clock with added time, recorded
+   statistics, and a Simulation Lab for thousands of seeded matches with
+   pathology detection. Exit condition met: *a complete legal football match
+   can occur.*
+7. ⏭️ **Phase 6+** — animation/presentation (crowd, render, audio, weather,
+   lighting; motion matching incl. active ragdoll) → optimisation → realism
+   audit.
 
 ### Character physics decision (active ragdoll)
 

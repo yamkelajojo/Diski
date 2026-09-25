@@ -96,9 +96,9 @@ class Ball:
         new_pos = self.pos + (k1v + k2v * 2.0 + k3v * 2.0 + k4v) * (dt / 6.0)
         new_vel = self.vel + (k1a + k2a * 2.0 + k3a * 2.0 + k4a) * (dt / 6.0)
         new_angular = self.angular * (1.0 - SPIN_DECAY_AIR * dt)
-        return Ball(new_pos, new_vel, new_angular)._ground_response(surface_name)
+        return Ball(new_pos, new_vel, new_angular)._ground_response(surface_name, dt)
 
-    def _ground_response(self, surface_name: str) -> "Ball":
+    def _ground_response(self, surface_name: str, dt: float = 1.0 / 120.0) -> "Ball":
         surface = SURFACES[surface_name]
         pos, vel = self.pos, self.vel
         if pos.z <= BALL_RADIUS and vel.z <= 0.0:
@@ -110,7 +110,7 @@ class Ball:
 
             h = Vec3(vel.x, vel.y, 0.0)
             hspeed = h.length()
-            new_hspeed = max(hspeed - surface.rolling_decel * (1.0 / 120.0), 0.0)
+            new_hspeed = max(hspeed - surface.rolling_decel * dt, 0.0)
             h = (h / hspeed * new_hspeed) if hspeed > 1e-12 else Vec3()
             pos = Vec3(pos.x, pos.y, BALL_RADIUS)
             vel = Vec3(h.x, h.y, max(bounce_vz, 0.0))

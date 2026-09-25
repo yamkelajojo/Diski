@@ -294,6 +294,47 @@ now closed test-first, research-first (see
   packaging, perf probes), the SimLab batch harness, and 4 Windows-host-only
   env checks.
 
+## 13. Phase 5 delivered (complete match + simulation lab)
+
+The follow-up question — "is it smart enough as a team, tactically,
+dynamically" — demanded a *complete match*, not just subsystems. Delivered
+test-first:
+
+- **`disko/brain.py`** — the team brain wiring phase → tactics → individual
+  decisions, with **LOD intelligence tiers** (Spec §55): carrier/keeper think
+  every tick, tactically-relevant players at 1–2 Hz, low-relevance players on
+  cheap continuity intents.
+- **`disko/match_engine.py`** — a deterministic, legal 22-player match:
+  a fixed-AI-tick loop (4 Hz), fine sub-stepped ball physics (RK4 + drag +
+  Magnus), fatigue-degraded execution, a goalkeeper that *physically* claims
+  shots (reaction + reach grounded in the 0.7–0.9 s response window),
+  offside geometry on passes, context fouls, a match clock with halves +
+  added time, and recorded statistics. Goals emerge from the carrier's
+  decision to shoot × geometry × the keeper — no injected drama.
+- **`disko/simlab.py`** — the Simulation Lab: thousands of seeded matches,
+  aggregated distributions (never single-outcome assertions), and **Spec §48
+  pathology detection** (inert-match, goal-inflation, shot-spam, no-pass-but-
+  scoring).
+- **Real bugs the lab caught** (and fixed): the striker abandoning the ball
+  at kickoff (carrier must approach, then couple the ball), the keeper
+  wandering off his line (damped, goal-mouth-bounded controller), shots
+  resolving as instant goals (now fully physical: aim on/off target → flight
+  → keeper), turnover ping-pong (carrier-favoured duels + cooldown), and the
+  half-time clock advancing a full minute per AI tick.
+- **Numbers after stabilising** — the engine now plays low-scoring, varied
+  football (0-0, 1-0, 1-1, 1-2 across seeds) with shots, saves, passes and
+  turnovers, ending 95'+ added time, and runs a full match in < 1 s at the
+  lab's acceleration (clock_speed), so `SimLab.batch_run` can run thousands
+  of iterations.
+- **All Phase-5 serving contracts auto-activated**: `Match.full_match_flow`,
+  `SimLab.batch_run / full_match / match_statistics / soak`,
+  `PerfProbe.full_match / subsystem_profiles / ai_scale_with_crowd`,
+  `Difficulty.physics_invariance`. Tests: `tests/test_phase5_match.py` (17).
+  **480 collected, 440 passed, 40 skipped, 0 failures.** The 40 remaining
+  skips are exclusively Phase 6 presentation/platform (crowd, render, audio,
+  weather, lighting, pitch seam, animation, engine gate, packaging) + 4
+  Windows-host-only env checks — no simulation-logic contract is left open.
+
 ## 6. Verdict
 
 **Cohesive?** Yes — one deterministic, documented contract model, one data

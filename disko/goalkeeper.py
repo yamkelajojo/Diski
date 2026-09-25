@@ -23,17 +23,19 @@ def _clamp01(v: float) -> float:
 
 def threat_position(ball: Vec3, goal_x: float, goal_half_width: float,
                     positioning: float, ball_speed: float = 0.0) -> Vec3:
-    """GK-001: the keeper's ready position is on the angle-bisector between
-    the ball and the two posts — closer to the near post if the ball is near
-    post-side. Good positioning scales toward the *cut* of the angle."""
-    to_goal = ball.x - goal_x
-    d = max(abs(to_goal), 1.0)
-    # angle offset to the centre of the goal mouth from the ball's perspective
-    centre_y_bias = -ball.y * (4.0 / d) * (positioning / 100.0)
-    # distance out from the line: aggressive keepers close the angle
-    out = (positioning / 100.0) * min(6.0, d * 0.10)
+    """GK-001: the keeper's ready spot is on the goal line, offset toward the
+    near post side of the ball's angle and out a *small* assertive step
+    (ball-side cut). A keeper never abandons the goal frame unless closing a
+    1v1 — the angle-cut out step is bounded to the goal area (~5.5 m)."""
+    # lateral: cover the ball's side of the goal mouth, bounded to the posts
+    lateral = max(-goal_half_width, min(goal_half_width,
+                                         ball.y * 0.35 * (positioning / 100.0)))
+    # assertive step out of the line, only when the ball is near and in front
+    d = max(abs(ball.x - goal_x), 1.0)
+    out = (positioning / 100.0) * min(2.5, 6.0 * min(1.0, 22.0 / d))
     sign = 1.0 if goal_x > 0 else -1.0
-    return Vec3(goal_x - sign * out, centre_y_bias, 0.0)
+    # keeper steps TOWARD the ball (out of goal), never behind their own line
+    return Vec3(goal_x - sign * min(out, 5.0), lateral, 0.0)
 
 
 def stays_home(ball: Vec3, keeper: Vec3, goal_line_y: float = Field.width / 2) -> bool:
