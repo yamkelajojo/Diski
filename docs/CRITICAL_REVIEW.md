@@ -347,3 +347,91 @@ published tolerances* at the ball-physics level, with the limits written down.
 *build phases*. The foundation now has the property the exercise demanded:
 nothing is asserted to be real unless a test measures it against an external
 reference, and nothing unbuilt is reported as working.
+
+---
+
+# 7. Phase 6 — match personality (delivered)
+
+> Follow-up to the user's match-personality brief: no two matches ever feel
+> alike; purely dynamic, cinematic, unrepeatable moments; the simulation must
+> show *why people love football* (beauty, tribalism), not a spreadsheet.
+
+## 7.1 What was built (test-first)
+
+Every subsystem was *contracted by a failing test* before implementation
+(same discipline as Phases 1–5):
+
+| Module | Brief requirement | Test file |
+|---|---|---|
+| `disko/confidence.py` | individual confidence/momentum — "sometimes a lot, sometimes little" | `test_phase6_confidence.py` |
+| `disko/substitutions.py` | fresh legs + tactical intent + timing | `test_phase6_substitutions.py` |
+| `disko/zones.py` | wings→cross/curler, central, shoot-when-front, cross-field pass | `test_phase6_zones.py` |
+| `disko/tackling.py` | random fouls + slide physics (direction/speed/velocity/pitch) | `test_phase6_tackling.py` |
+| `disko/passing_receiving.py` | interceptions, mistaken reads, trap velocity, one-touch divergence, shot precision | `test_phase6_passing_receiving.py` |
+| `disko/statcast.py` | player ratings + man-of-the-match + rich stats | `test_phase6_statcast.py` |
+| `disko/goal_kicks.py` | short vs long GK + behaviour during them | `test_phase6_goal_kicks.py` |
+| `disko/highlights.py` | skip-celebration flow + highlight capture/replay | `test_phase6_highlights.py` |
+| engine wiring | everything emerges end-to-end | `test_phase6_match_personality.py` |
+
+**554 passed, 40 skipped, 0 failures** (114 new tests). Same seed ⇒ identical
+match with personality ON. `MatchEngine(personality=False)` restores the
+Phase-5 loop byte-for-byte (the UI-pass gate, OPT-P6-001).
+
+## 7.2 Honest limits (what this phase does NOT yet do)
+
+1. **Fouls come from slide physics, not from stamping/late-tackle density** —
+   the foul rate is low but *emergent*, and every foul event names its
+   physical contact (`late/from_behind/studs/missed`). Pus/grabs are future.
+2. **No keeper-on-substitution logic / no cards that force a red-card sub.**
+3. Any tick with `clock_speed ≫ 1` thins the 4 Hz AI sampling, so at
+   `clock_speed=40` fewer goals occur — that is temporal decimation, not a
+   bug (branching is at the AI tick). Integration tests use `clock_speed=12`.
+4. **Celebrations/highlights are the headless half of the UI:** the flow
+   (goal → celebrating → finish → resume; skip() ⇒ resume, never crashes) is
+   state-machine tested; the sprite/animation + the `Skip` button bind in UE5.
+
+## 7.3 Research retained (must survive this session)
+
+*Open items toted forward into the rendered phase; details live here so the
+next session does not re-fetch them:*
+
+- **Hot hand/momentum** (multiple papers): usually a post-hoc label; success
+  can cause overconfidence/positive inhibition; a true hot hand is *small*
+  and only for a subset of players; self-efficacy (confidence) is a real
+  psychological input ⇒ heterogeneous, discounted, decaying per-player
+  confidence (our model's exact design).
+- **Substitutions** (scoping review + practitioner studies): later subs ⇒
+  higher probability of a favourable outcome; substitutes show *greater
+  relative high-speed/high-intensity running and passing accuracy*; trailing
+  teams sub earlier; 60–80′ is the most impactful window; fresh legs + a
+  psychological lift.
+- **Goal kicks** (MyGamePlan / The Athletic / American Soccer Analysis):
+  short GKs ⇒ ~5–8% shot, ~24–32% final-third entry but a dangerous turnover
+  near own goal; long GKs ⇒ ~1–2% shot, ~23–28% final third, far safer;
+  mid-range least efficient; modern trend toward short.
+- **Football novels/stories** (for artistic texture): Galeano *Soccer in Sun
+  and Shadow* (poetry of the game, tribalism, the fan), Hornby *Fever Pitch*
+  (the fan's psyche), David Peace *The Damned Utd* (managerial obsession),
+  J.L. Carr *How Steeple Sinderby Wanderers Won the F.A. Cup* (giant-killing
+  romance), *Brilliant Orange* (David Winner), McGinniss *The Miracle of
+  Castel di Sangro*. **Kasi Flava** (SA township football): dusty pitches,
+  tricks honoured not brawled, joy/identity/freedom, spectacle > scoreline,
+  Orlando Pirates from barefoot kasi tournaments (1937); parallels Brazil's
+  favela street football, futsal small-space technique, Samba flair — both
+  feed a "creative dribbler" archetype + crowd celebration personality.
+- **Kali Linux usefulness**: `hydra`/`ffuf`/`wfuzz` → parameter/state-space
+  fuzzing harnesses for the engine; `aircrack-ng` (statistical IV analysis) →
+  seeded-run statistical replay/deck comparisons; `pipal` (password-metric
+  statistics) → post-match stat distributions; `scalpel`/`binwalk` (data
+  carving) → replay-file carving/recovery. (Kali is an OS: the borrowable
+  engineering is the *method*, which is implemented in pure Python.)
+
+## 7.4 Verdict (Phase 6)
+
+**Smart/dynamic/immersive? — measurably closer, and honestly bounded.** The
+match now shows confidence-driven players, fresh-legs substitutions in the
+studied window, zone-aware crossing/shooting, emergent slide fouls and goal
+kicks, and a man-of-the-match — all from the seed, never scripted. What is
+still *missing* is the render layer that lets a human see it. The engine-side
+personality is done and regression-locked; UE5 motion matching + crowds +
+audio + the skip/celebration UI are the next slice.

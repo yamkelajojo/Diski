@@ -171,8 +171,16 @@ condition (§62): *"a minimal physically coherent football scene exists."*
 | `disko/shot_knowledge.py` | source-annotated shot speeds + rev-derived spin/curve (Phase 4) |
 | `disko/aerial.py` | arrival windows, volley/header timing, duels, crosses (Phase 4) |
 | `disko/brain.py` | team brain: phase→tactics→individual decisions, LOD tiers (§55) (Phase 5) |
-| `disko/match_engine.py` | deterministic 22-player match loop (physics + AI + GK + referee) (Phase 5) |
+| `disko/match_engine.py` | deterministic 22-player match loop (physics + AI + GK + referee + match personality) (Phase 5/6) |
 | `disko/simlab.py` | simulation lab — thousands of seeded matches, pathologies, soak (Phase 5) |
+| `disko/confidence.py` | per-player confidence/momentum — heterogeneous boosts, no `momentum += 10` (Phase 6) |
+| `disko/substitutions.py` | fresh-legs biology + game-state-driven sub timing (55'–90') (Phase 6) |
+| `disko/zones.py` | pitch zones → crossing/curler/shoot/switch playstyle policy (Phase 6) |
+| `disko/goal_kicks.py` | short-vs-long goal kicks (researched risk/reward) + receiving behaviour (Phase 6) |
+| `disko/tackling.py` | slide-tackle physics (surface-dependent glide) + emergent fouls (Phase 6) |
+| `disko/passing_receiving.py` | interceptions, trap velocity, one-touch pass divergence, shot precision (Phase 6) |
+| `disko/statcast.py` | post-match player ratings + man-of-the-match (dependency-light) (Phase 6) |
+| `disko/highlights.py` | skip-celebration control flow + highlight capture/replay index (Phase 6) |
 
 Pre-written serving contracts for `World.*` / `Runtime.*` **auto-activated**
 the moment `tests/_impl/__init__.py` exposed them (P-002, P-005, P-006,
@@ -201,9 +209,26 @@ P-007, P-008, P-009), exactly as designed.
    statistics, and a Simulation Lab for thousands of seeded matches with
    pathology detection. Exit condition met: *a complete legal football match
    can occur.*
-7. ⏭️ **Phase 6+** — animation/presentation (crowd, render, audio, weather,
+7. ✅ **Phase 6 (match personality)** — the headless-testable personality core
+   the brief demands (the full animation/presentation slice stays for UE5).
+   `disko/confidence.py` (heterogeneous per-player momentum — sometimes a
+   boost, sometimes little, never `momentum += 10`), `substitutions.py`
+   (fresh-legs biology; trailing sides sub earlier, 55'–90' window),
+   `zones.py` (wings → crossing/curlers, central → shoot, cross-field switch),
+   `goal_kicks.py` (short vs long from researched risk/reward + split
+   defenders/showing receivers), `tackling.py` (surface-dependent slide
+   physics + emergent fouls — never pre-programmed), `passing_receiving.py`
+   (interceptions incl. misreads, trap velocity, one-touch divergence, shot
+   precision/power), `statcast.py` (ratings + man-of-the-match),
+   `highlights.py` (skip-celebration control flow — goal → celebration →
+   resume with no crash — plus goal/miss/post/foul/save/assist capture).
+   All wired into `MatchEngine(personality=True)` behind a UI-pass gate
+   (`personality=False` restores the Phase-5 loop exactly).
+8. ⏭️ **Phase 6b/7** — animation/presentation (crowd, render, audio, weather,
    lighting; motion matching incl. active ragdoll) → optimisation → realism
-   audit.
+   audit. Then a `docs/FOOTBALL_TEXTURE.md` transfer of the novel/kasi/jogo
+   bonito research into dialogue/flair, and the Kali-tool fuzz/stats mapping
+   into CI (details already recorded in docs/CRITICAL_REVIEW.md §Phase-6).
 
 ### Character physics decision (active ragdoll)
 

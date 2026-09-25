@@ -24,10 +24,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from disko.aerial import predict_arrival
 from disko.ball import Ball, default_ball
 from disko.brain import TeamBrain, lod_interval_for
-from disko.constants import BALL_RADIUS, FIXED_DT, Field
+from disko.constants import BALL_RADIUS, Field
 from disko.decision import DecisionEngine
 from disko.fatigue import FatigueModel, apply_to_profile
 from disko.gameplay import lead_vector, pass_weight
@@ -38,6 +37,19 @@ from disko.player import Player, PlayerProfile
 from disko.referee import contact_event, is_offside
 from disko.shot_knowledge import ShotKnowledge
 from disko.vec3 import Vec3
+
+# -- Phase 6 (match personality) imports -------------------------------------
+# Each subsystem is UI-pass-gated with a configurable skip flag so its per-AI
+# cost only lands when the match requests it (OPT-P6-001). All outcomes flow
+# through self.rng — never pre-scripted.
+from disko.confidence import ATTACK_POOL, DEFEND_POOL, ConfidenceModel, gain_from_event
+from disko.goal_kicks import territory_penalty, take_goal_kick
+from disko.highlights import CelebrationTimeline, HighlightReel, CapturedMoment
+from disko.passing_receiving import interception_chance, shoot_precision
+from disko.statcast import MatchReport
+from disko.substitutions import SubstituteFitness, BenchManager, substitution_timing
+from disko.tackling import slide_contact_outcome
+from disko.zones import zone_policy
 
 PLAYER_RADIUS = 0.4
 CONTEST_RADIUS = 1.2           # m — a defender this close contests the carrier
@@ -57,6 +69,7 @@ OFFSIDE = "offside"
 HALF_TIME = "half_time"
 FULL_TIME = "full_time"
 OUT = "out_of_play"
+SUBSTITUTION = "substitution"
 
 
 class SeededRng:
@@ -102,7 +115,8 @@ class MatchEvent:
 
 
 class MatchEngine:
-    def __init__(self, seed: int = 0, clock_speed: float = 1.0):
+    def __init__(self, seed: int = 0, clock_speed: float = 1.0,
+                 personality: bool = True):
         """clock_speed > 1 runs the SAME deterministic decision function with
         fewer AI samples per match minute (accelerated simulation for the
         lab/CI). It is not outcome manipulation: identical state -> identical
@@ -124,6 +138,26 @@ class MatchEngine:
         self._in_control = True
         self._duel_cooldown = 0
         self._kickoff("home")
+        # -- Phase 6 (match personality) state -------------------------------
+        self.personality = bool(personality)
+        self._make_confidence_for_teams()
+        self._benches = {team.side: BenchManager() for team in (self.home, self.away)}
+        self._slide_timer = 1              # first AI tick may attempt a slide
+        self._last_sub_minute = {team.side: 0.0 for team in (self.home, self.away)}
+        self._reel = HighlightReel()
+        self._celebration: "CelebrationTimeline | None" = None
+        self._assist_chain: "list[str]" = []
+        self._last_shooter: "tuple[str, int] | None" = None
+        self._report = MatchReport()
+        self._subs_left = {team.side: True for team in (self.home, self.away)}
+
+    def _make_confidence_for_teams(self) -> None:
+        self._confidence = {team.side: self._make_confidence(team)
+                            for team in (self.home, self.away)}
+
+    def _make_confidence(self, team: TeamState) -> "dict[int, ConfidenceModel]":
+        return {slot: ConfidenceModel(composure=prof.composure)
+                for slot, prof in team.profiles.items()}
 
     # ------------------------------------------------------------------ teams
     @classmethod
@@ -167,6 +201,7 @@ class MatchEngine:
         self._ticks += 1
         self._step_clock(produced)
         self._tick_gk_positions()
+        self._tick_personality()      # confidence decay, subs, goal kicks (P6)
 
         self._tick_team(self.home, produced)
         self._tick_team(self.away, produced)
@@ -179,16 +214,109 @@ class MatchEngine:
     def _step_clock(self, produced) -> None:
         self.clock.tick(self.clock_speed * AI_DT / 60.0)
         if self.clock.half == 1 and not self.clock.running:
+            # half-time: the second half starts with a kickoff (deterministic),
+            # never an auto-goal — personality passes (subs/tactical refresh)
+            # run on the first second-half AI tick.
             self.clock.start_second_half()
             self._emit(HALF_TIME, "", produced)
             self._kickoff("away")
         elif self.clock.finished:
             self._emit(FULL_TIME, "", produced)
+            if self.personality:
+                self._close_match(produced, final=True)
 
     def _emit(self, kind, team, produced, detail=""):
         e = MatchEvent(round(self.clock.minute, 1), kind, team, detail)
         self.events.append(e)
         produced.append(e)
+
+    # -- Phase 6: match personality orchestration ----------------------------
+    def _tick_personality(self) -> None:
+        """Confidence decay + celebration timeline + substitutions. Runs once
+        per AI tick, before team AI, so personality state is decided on the
+        same deterministic schedule as everything else."""
+        if not self.personality:
+            return
+        dt = AI_DT
+        # 1) confidence passively decays for every player
+        for team in (self.home, self.away):
+            for conf in self._confidence[team.side].values():
+                conf.tick(dt)
+        # 2) a live celebration timeline walks toward 'resume'
+        if self._celebration is not None:
+            self._celebration.advance(dt)
+            if not self._celebration.still_celebrating:
+                self._celebration = None
+        # 3) substitutions are decided on whole-minute boundaries
+        if self.clock.running and self._subs_left:
+            for team in (self.home, self.away):
+                if self._subs_left[team.side]:
+                    self._consider_substitution(team)
+
+    def _goal_kick_for(self, conceding: TeamState) -> None:
+        """Goal kick after a shot/cross exits past the goal line. Short vs
+        long from the researched asymmetry (short = more final-third entries
+        but a dangerous near-goal turnover risk; long = territory-safe).
+        Player behaviour per scenario: defenders split, receivers show."""
+        plan = take_goal_kick(seed=self._ticks % 4096,
+                              team_attacking_right=conceding.attacking_right,
+                              score_diff=self._score_diff(conceding),
+                              minute=self.clock.minute)
+        goal_x = conceding.goal_x
+        sign = 1.0 if goal_x > 0 else -1.0
+        self.ball = default_ball(plan.ball_pos or Vec3(goal_x - sign * 6.0, 0, BALL_RADIUS))
+        if plan.strategy == "short" and \
+                self.rng.next() < territory_penalty()["short_danger"] * 0.4:
+            self._turnover(self._other_team(conceding), "short goal-kick turnover", [])
+            return
+        self._possession = conceding.side
+        self._carrier = (conceding.side, self._nearest_outfield(conceding, self.ball.pos))
+        conceding.brain.machine._possession = conceding.side
+
+    def _nearest_outfield(self, team: TeamState, pos) -> int:
+        return min((s for s in team.players if s != 0),
+                   key=lambda s: (team.players[s].pos - pos).horizontal().length())
+
+    def _consider_substitution(self, team: TeamState) -> None:
+        """A substitution is the manager's decision on a minute boundary:
+        trailing teams sub earlier/attack-focused, winning teams shore up late,
+        ties freshen — grounded in the substitution research."""
+        minute = self.clock.minute
+        if minute < 55.0:
+            return                                  # researched impactful window
+        # one decision per whole match-minute (not per 4 Hz AI tick)
+        whole = int(minute)
+        if whole <= self._last_sub_minute[team.side]:
+            return
+        self._last_sub_minute[team.side] = whole
+        # only sub when someone is genuinely cooked (fresh-legs logic, never
+        # a scripted rotation)
+        spent = max((s for s in team.players if s != 0),
+                    key=lambda s: team.fatigue[s].overall)
+        if team.fatigue[spent].overall < 0.35:
+            return
+        timing = substitution_timing(self._score_diff(team), minute)
+        if self.rng.next() > timing["urgency"] * 0.10:
+            return                                  # only sometimes triggers
+        bench = self._benches[team.side]
+        if not bench.use_sub():
+            self._subs_left[team.side] = False
+            return
+        incoming = SubstituteFitness(minute=minute)
+        # fresh legs reset the substitute's fatigue + give a confidence tick
+        incoming.apply_to(team.fatigue[spent])
+        self._confidence[team.side][spent].apply(
+            gain_from_event("pass", self.rng.next()) * 2.0)
+        self._emit(SUBSTITUTION, team.side, [],
+                   f"{spent} on fresh legs ({timing['intent'].value})")
+        self._report.note(team.side, spent, "pass", minute)
+
+    def _close_match(self, produced, final: bool = False) -> dict:
+        """Post-match statistics closure: the report was annotated live during
+        the match (accurate slot attribution), so this only seals the man of
+        the match. Called once at full time — never re-parses the event log
+        (that would double-count)."""
+        return self._report.man_of_the_match()
 
     # -- set pieces ----------------------------------------------------------
     def _kickoff(self, team: str) -> None:
@@ -278,10 +406,19 @@ class MatchEngine:
         return out
 
     def _exec_profile(self, team: TeamState, slot: int):
-        """Fatigue-degraded profile for DECISION time (cheap)."""
+        """Fatigue-degraded profile for DECISION time, with the confidence
+        boost folded into technical/mental execution (P6-CONF-*)."""
         prof = team.profiles[slot]
         fat = team.fatigue[slot]
-        return apply_to_profile(prof, fat)
+        exec_prof = apply_to_profile(prof, fat)
+        if self.personality:
+            level = self._confidence[team.side][slot].level
+            if level > 0.0:
+                for attr in ATTACK_POOL + DEFEND_POOL:
+                    if attr in prof.attribute_keys():
+                        setattr(exec_prof, attr,
+                                prof.rating(attr) * (1.0 + 0.15 * level))
+        return exec_prof
 
     def _chase_to(self, team: TeamState, slot: int, desired: Vec3) -> None:
         p = team.players[slot]
@@ -370,7 +507,24 @@ class MatchEngine:
         self._in_control = True
 
         if action == "shoot":
-            if abs(ball.x - self._opponent_goal_x(t)) <= 28.0:
+            # P6-ZONE: the pitch zone licences the shot — a central position
+            # with no defender in sight may shoot from long range; on the
+            # wing the same decision self-reins (cross/curler territory).
+            can_shoot = abs(ball.x - self._opponent_goal_x(t)) <= 28.0
+            if self.personality and can_shoot:
+                pol = zone_policy(p.pos, has_ball=True,
+                                  defenders_near=self._opponents_within(t, ball, 4.0),
+                                  advanced=abs(ball.x) > Field.length * 0.24,
+                                  attacking_right=t.attacking_right,
+                                  seed=self.rng.next())
+                # wing + cut-down shoot bias -> hold fire (cross instead);
+                # central clear sight -> the long-range licence extends reach
+                if pol.zone.value in ("left", "right") and pol.biases["shoot"] < 0.18:
+                    can_shoot = False
+                elif pol.zone.value == "central" and \
+                        self._opponents_within(t, ball, 4.0) == 0:
+                    can_shoot = abs(ball.x - self._opponent_goal_x(t)) <= 34.0
+            if can_shoot:
                 self._take_shot(t, slot, produced)
             return
 
@@ -395,23 +549,66 @@ class MatchEngine:
             self._emit(OFFSIDE, team.side, produced, f"{receiver}")
             self._turnover(other, "offside", produced)
             return
+        # P6-INT: any opponent reading the lane may cut it out (int + lane) —
+        # a misread is a 'mistaken interception' — never a scripted turnover.
+        if self.personality:
+            for oslot, op in other.players.items():
+                if oslot == 0:
+                    continue
+                lane = (target.pos - self.ball.pos).horizontal().length()
+                to_lane = min((op.pos - self.ball.pos).horizontal().length(),
+                              (op.pos - target.pos).horizontal().length())
+                if to_lane > 4.0:
+                    continue
+                p_cut = interception_chance(op.profile.anticipation, lane,
+                                            op.profile.agility)
+                if self.rng.next() < p_cut * 0.02:     # ~2-5%/pass (published)
+                    self._confidence[other.side][oslot].apply(
+                        gain_from_event("interception", self.rng.next()))
+                    self._report.note(other.side, oslot, "interception",
+                                      self.clock.minute)
+                    self._reel.feed(CapturedMoment(
+                        kind="interception", minute=self.clock.minute,
+                        detail=f"{other.side}:{oslot} read the lane"))
+                    self._turnover(other, "intercepted", produced)
+                    return
         speed = pass_weight((target.pos - self.ball.pos).horizontal().length())
         lead = lead_vector(target, speed, passer_pos=self.ball.pos)
         direction = (lead - self.ball.pos).horizontal().normalized()
         self.ball = Ball(self.ball.pos, direction * speed)
         self._carrier = (team.side, receiver)
         self._emit(PASS, team.side, produced, f"{slot}->{receiver}")
+        # a completed pass steels the passer a little (confidence)
+        if self.personality:
+            self._confidence[team.side][slot].apply(
+                gain_from_event("pass", self.rng.next()))
+            self._assist_chain.append((team.side, slot))
+
 
     def _take_shot(self, team: TeamState, slot: int, produced) -> None:
         p = team.players[slot]
         goal_x = self._opponent_goal_x(team)
         d = abs(self.ball.pos.x - goal_x)
-        speed = ShotKnowledge.speed("driven", p.profile.finishing)
+
+        # P6: precision & power come from finishing + ball_striking, degraded
+        # by pressure; a confident shooter's finish is genuinely sharper
+        # (confidence folds into power AND precision — measurable, capped).
+        finish = p.profile.finishing
+        if self.personality:
+            level = self._confidence[team.side][slot].level
+            if level > 0.0:
+                finish = finish * (1.0 + 0.15 * level)
+        speed = ShotKnowledge.speed("driven", finish)
 
         # strike quality decides on-target vs off-target, then GEOMETRY
-        # (aim point) decides goal / save / wide — a shot is fully physical
-        on_target = self.rng.next() < max(0.30, 0.62 - d * 0.014) \
-            * (0.45 + 0.55 * p.profile.finishing / 100.0)
+        # (aim point) decides goal / save / wide — a shot is fully physical.
+        if self.personality:
+            pressure = min(1.0, 0.35 * self._opponents_within(team, self.ball.pos, 4.0))
+            precision = shoot_precision(d, finish, p.profile.ball_striking, pressure)
+            on_target = self.rng.next() < min(0.9, precision)
+        else:
+            on_target = self.rng.next() < max(0.30, 0.62 - d * 0.014) \
+                * (0.45 + 0.55 * finish / 100.0)
         gx2 = Field.goal_width / 2
         gz = Field.goal_height
         if on_target:
@@ -426,6 +623,11 @@ class MatchEngine:
         direction = (aim - self.ball.pos).normalized()
         self.ball = Ball(self.ball.pos, direction * speed)
         self._emit(SHOT, team.side, produced, f"{slot} @ {d:.0f}m")
+        self._last_shooter = (team.side, slot)
+        if self.personality:
+            self._report.note(team.side, slot, "shot", self.clock.minute)
+            self._reel.feed(CapturedMoment(kind="shot", minute=self.clock.minute,
+                                           detail=f"{team.side}:{slot} @ {d:.0f}m"))
 
         # the ball is now in flight; possession is genuinely released
         self._possession = ""
@@ -484,14 +686,43 @@ class MatchEngine:
     # -- defence / referee -----------------------------------------------------
     def _win_tackle(self, gaining: TeamState, slot: int, produced) -> None:
         previous = self._possession
-        contact = contact_event(force=620.0, ball_won=True,
-                                context={"ball_first": True, "area": "midfield"})
+        # P6-SLIDE: a (random) slide attempt resolved as physical contact.
+        # The slide's glide + take-off depend on the pitch surface; a foul is
+        # the referee's reading of a mistimed slide — never pre-programmed.
+        contact = "clean"
+        foul_detail = f"{slot}"
+        if self.personality:
+            self._slide_timer -= 1
+            if self._slide_timer <= 0:
+                self._slide_timer = max(30.0, 120.0 * self.rng.next())
+                tackler = gaining.players[slot]
+                outcome = slide_contact_outcome(
+                    approach_speed=tackler.speed() + self.rng.next_float(2.0, 5.0),
+                    ball_speed=self.ball.vel.horizontal_speed(),
+                    timing_error=self.rng.next_float(0.0, 8.0),
+                    surface="dry_professional",
+                    seed=self._ticks)
+                if outcome["foul"]:
+                    contact = "foul"
+                    foul_detail = f"{slot} slide ({outcome['contact']})"
+                    self._reel.feed(CapturedMoment(
+                        kind="heavy_foul", minute=self.clock.minute,
+                        detail=f"{gaining.side}:{slot} slide"))
+                    self._confidence[gaining.side][slot].apply(
+                        gain_from_event("foul_committed", self.rng.next()))
+        if contact != "foul":
+            contact = contact_event(force=620.0, ball_won=True,
+                                    context={"ball_first": True, "area": "midfield"})
+            foul_detail = f"{slot}"
         self._possession = gaining.side
         self._carrier = (gaining.side, slot)
         if contact in ("yellow_card", "red_card", "foul"):
-            self._emit(FOUL, gaining.side, produced, f"{slot}")
+            self._emit(FOUL, gaining.side, produced, foul_detail)
         else:
             self._emit(TURNOVER, gaining.side, produced, f"tackle by {slot}")
+        if self.personality and contact not in ("yellow_card", "red_card", "foul"):
+            self._confidence[gaining.side][slot].apply(
+                gain_from_event("successful_tackle", self.rng.next()))
         self._react_to_turnover(gaining, previous)
 
     def _turnover(self, gaining: TeamState, cause: str, produced) -> None:
@@ -573,26 +804,76 @@ class MatchEngine:
     def _crossed_goal_line(self) -> bool:
         return abs(self.ball.pos.x) >= Field.length / 2
 
-    def _resolve_goal_line(self, produced) -> None:
-        if abs(self.ball.pos.y) <= Field.goal_width / 2 and self.ball.pos.z <= Field.goal_height:
-            side = "home" if self.ball.pos.x > 0 else "away"
-            self._scored(self._team(side), produced, how="open")
-        else:
-            self._out(produced)
-
     def _scored(self, team: TeamState, produced, how: str) -> None:
         team.score += 1
         self.clock.goal(team.side, self.clock.minute)
         self._emit(GOAL, team.side, produced, f"{how} {self.clock.minute:.0f}'")
+        if self.personality:
+            scorer = (self._last_shooter[1] if self._last_shooter
+                      and self._last_shooter[0] == team.side
+                      else (self._carrier_of_last(team.side) or 10))
+            # the goal steels the scorer (heterogeneous: sometimes a lot …)
+            self._confidence[team.side][scorer].apply(
+                gain_from_event("goal", self.rng.next()))
+            self._report.note(team.side, scorer, "goal", self.clock.minute)
+            # an assist when the last pass in the move set the goal up
+            if self._assist_chain and self._assist_chain[-1][0] == team.side:
+                assister = self._assist_chain[-1][1]
+                if assister != scorer:
+                    self._confidence[team.side][assister].apply(
+                        gain_from_event("assist", self.rng.next()))
+                    self._report.note(team.side, assister, "assist",
+                                      self.clock.minute)
+            self._reel.feed(CapturedMoment(
+                kind="goal", minute=self.clock.minute,
+                detail=f"{team.side}:{scorer} ({how})"))
+            # celebration control flow: skip -> resume, never crashes
+            self._celebration = CelebrationTimeline(self.clock.minute)
+        self._assist_chain = []
         self._kickoff(self._other(team.side))
+
+    def _carrier_of_last(self, side: str) -> "int | None":
+        if self._carrier is not None and self._carrier[0] == side:
+            return self._carrier[1]
+        return None
 
     def _out(self, produced) -> None:
         self._emit(OUT, self._possession or "", produced)
         self._kickoff(self._other(self._possession or "home"))
 
+    def _resolve_goal_line(self, produced) -> None:
+        if abs(self.ball.pos.y) <= Field.goal_width / 2 and self.ball.pos.z <= Field.goal_height:
+            side = "home" if self.ball.pos.x > 0 else "away"
+            self._scored(self._team(side), produced, how="open")
+        else:
+            # P6: the wasted shot exits past a GOAL LINE (not a touchline) —
+            # a goal kick to the defending side, and a near-miss is a replay.
+            defending = self._other_team(self._team(
+                "home" if self.ball.pos.x > 0 else "away"))
+            self._emit(OUT, defending.side, produced, "goal kick")
+            if self.personality:
+                self._reel.feed(CapturedMoment(
+                    kind="miss", minute=self.clock.minute,
+                    detail="missed wide/over"))
+                self._goal_kick_for(defending)
+            else:
+                self._kickoff(defending.side)
+
     # -- public API -----------------------------------------------------------
     def score(self) -> dict:
         return {"home": self.home.score, "away": self.away.score}
+
+    def confidence_level(self, side: str, slot: int) -> float:
+        """Observability (§58): the live confidence of a player (0..1)."""
+        return self._confidence[side][slot].level
+
+    def man_of_the_match(self) -> dict:
+        """Observability (§58): the current leader for man of the match."""
+        return self._report.man_of_the_match()
+
+    def highlights(self) -> "list[CapturedMoment]":
+        """Observability (§58): the captured highlight reel so far."""
+        return self._reel.moments
 
     @property
     def minute(self) -> float:
@@ -618,6 +899,7 @@ class MatchEngine:
     def statistics(self) -> dict:
         stats = {"shots": 0, "passes": 0, "goals": 0, "saves": 0,
                  "turnovers": 0, "fouls": 0, "offsides": 0, "out_of_play": 0,
+                 "interceptions": 0, "substitutions": 0,
                  "events": 0}
         for e in self.events:
             stats["events"] += 1
@@ -628,6 +910,8 @@ class MatchEngine:
             elif e.kind == "save":
                 stats["saves"] += 1
             elif e.kind == "turnover":
+                if e.detail.startswith("intercept"):
+                    stats["interceptions"] += 1
                 stats["turnovers"] += 1
             elif e.kind == "foul":
                 stats["fouls"] += 1
@@ -635,6 +919,8 @@ class MatchEngine:
                 stats["offsides"] += 1
             elif e.kind == "out_of_play":
                 stats["out_of_play"] += 1
+            elif e.kind == "substitution":
+                stats["substitutions"] += 1
         stats["goals"] = sum(1 for g in self.clock.goals)
         stats["score"] = self.score()
         stats["minutes"] = round(self.clock.minute, 1)
