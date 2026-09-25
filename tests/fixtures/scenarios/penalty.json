@@ -1,0 +1,21 @@
+{
+  "name": "penalty",
+  "description": "Penalty kick from the spot. Physics + geometry; keeper is a declared variable, not simulated.",
+  "id": "SCN-PEN-001",
+  "seed": 42,
+  "participants": 2,
+  "phase": "set piece",
+  "starting_state": {
+    "ball_position": [41.5, 0.0, 0.11],
+    "ball_velocity": [27.0, 0.0, 0.0]
+  },
+  "tactical_context": {
+    "attacker": "penalty taker",
+    "keeper": "on goal line"
+  },
+  "measured_outputs": ["flight_time_s", "crossed_line", "on_target", "goal"],
+  "pass_criteria": {
+    "flight_time_s": [0.30, 0.60],
+    "crossed_line": true
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "rebound",
+  "description": "Rebounded save/parry off the goal frame surface; measures returned speed + tangential preservation.",
+  "id": "SCN-RBD-001",
+  "seed": 33,
+  "participants": 3,
+  "phase": "attacking",
+  "starting_state": {
+    "ball_position": [52.3, 0.0, 1.2],
+    "incoming_speed": 20.0
+  },
+  "tactical_context": {
+    "situation": "second-ball opportunity"
+  },
+  "measured_outputs": ["rebound_speed", "contact", "tangential_preserved"],
+  "pass_criteria": {
+    "rebound_speed": [0.0, 20.0],
+    "contact": true
+  }
+}

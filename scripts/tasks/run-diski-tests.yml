@@ -1,0 +1,14 @@
+name: run-diski-tests
+description: Bootstrap the Disko test environment and run the full test pyramid on Windows
+run: |
+  ```pwsh
+  cd REPO_ROOT
+
+  # 1. Create .venv + install pytest, then smoke-run the suite
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup.ps1
+  if ($LASTEXITCODE -ne 0) { exit 1 }
+
+  # 2. Full test run (unit/db/determinism are active; sim/perf/packaging show
+  #    as "serving" until their implementation phases land)
+  .venv\Scripts\python.exe -m pytest
+  ```

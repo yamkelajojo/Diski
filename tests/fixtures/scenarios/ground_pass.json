@@ -1,0 +1,20 @@
+{
+  "name": "ground_pass",
+  "description": "Driven ground pass on dry professional grass; measures roll distance to stop.",
+  "id": "SCN-PASS-001",
+  "seed": 7,
+  "participants": 2,
+  "phase": "attacking",
+  "starting_state": {
+    "ball_position": [0.0, 0.0, 0.11],
+    "ball_velocity": [14.0, 0.0, 0.0],
+    "surface": "dry_professional"
+  },
+  "tactical_context": {
+    "receiver": "moving to meet the ball"
+  },
+  "measured_outputs": ["roll_distance_m", "roll_time_s"],
+  "pass_criteria": {
+    "roll_distance_m": [10.0, 40.0]
+  }
+}

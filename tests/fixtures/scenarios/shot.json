@@ -1,0 +1,20 @@
+{
+  "name": "shot",
+  "description": "Open-play shot from outside the box; physics + geometry outcome used for statistical playability.",
+  "id": "SCN-SHO-001",
+  "seed": 3,
+  "participants": 4,
+  "phase": "attacking",
+  "starting_state": {
+    "distance_out_m": 22.5,
+    "shoot_speed": 22.0
+  },
+  "tactical_context": {
+    "pressure": "low",
+    "angle": "central"
+  },
+  "measured_outputs": ["on_target", "goal"],
+  "pass_criteria": {
+    "on_target": false
+  }
+}

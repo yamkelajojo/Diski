@@ -1,0 +1,22 @@
+{
+  "name": "corner",
+  "description": "Lofted corner delivered toward the penalty area; measures hang time, apex, landing displacement.",
+  "id": "SCN-COR-001",
+  "seed": 99,
+  "participants": 14,
+  "phase": "set piece",
+  "starting_state": {
+    "ball_position": [-52.5, 34.0, 0.11],
+    "delivery_speed": 22.0,
+    "delivery_deg": 38.0
+  },
+  "tactical_context": {
+    "marking": "zonal + man",
+    "target": "near post"
+  },
+  "measured_outputs": ["flight_time_s", "apex_m", "landing_disp_m"],
+  "pass_criteria": {
+    "flight_time_s": [2.0, 4.5],
+    "landing_disp_m": [25.0, 55.0]
+  }
+}

@@ -1,0 +1,42 @@
+# --- Python / test tooling ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.coverage.*
+
+# --- Editor / OS noise ---
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Unreal Engine generated/build artifacts (never commit) ---
+Binaries/
+Intermediate/
+DerivedDataCache/
+Saved/
+Build/
+.Build/
+*.target.xml
+*.dll
+*.lib
+*.exe
+*.dmp
+CrashReportClient/
+EngineAssociation
+
+# --- IDE (Rider / VS) ---
+.vs/
+*.user
+*.suo
+*.sln.docstates
+
+# --- Local dev overrides ---
+.env
+envs/
+.Datasmith/
