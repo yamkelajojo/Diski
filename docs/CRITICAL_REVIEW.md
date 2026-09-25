@@ -119,6 +119,33 @@ New items surfaced this pass:
 
 Each becomes a ticket, and each ticket's first deliverable is a failing test.
 
+## 7. User-detail pass (seasons, atmosphere, contact, rendering, AI)
+
+On user instruction, the coverage was widened into the *simulation detail*
+layer ("down to the t") with four explicit product decisions captured:
+
+1. **Time-of-day** = accelerated cinematic (a dusk kickoff ends at night;
+   floodlights fade in; colour warms then cools). `test_time_of_day.py`.
+2. **Autumn foliage** = physical (leaf litter reduces rolling grip, wet
+   leaves slicker, ball/players disperse litter; rural > suburban >
+   professional). `test_seasons.py`.
+3. **Rendering** = scalable tiers with hardware ray tracing at Ultra only,
+   simulation identical across all tiers, every feature cost-justified.
+   `test_rendering.py`.
+4. **Crowds** = layered (instanced Mass segments for stadiums; hand-placed
+   individuals — vendors, drummers, kids on fences — for community grounds).
+   `test_crowd_detail.py`.
+
+Also added: pitch-deformation & contact-physics harness + tests
+(`test_pitch_contact.py`), AI behavioural-detail contracts
+(`test_ai_detail.py`), two more deterministic scenarios (clearance, rebound),
+and environment/weather database tables.
+
+Scope note (honest): these are **contracts and deterministic reference
+models**, not the shipped renderer/crowd-renderer. GPU measurements, actual
+foliage shaders, and real reaction-latency tuning stay *serving* and lift the
+moment their implementation lands. That is the intended Phase-6 boundary.
+
 ## 6. Verdict
 
 **Cohesive?** Yes — one deterministic, documented contract model, one data

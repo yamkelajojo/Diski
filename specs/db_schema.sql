@@ -215,6 +215,26 @@ CREATE TABLE IF NOT EXISTS match_events (
 );
 
 -- ---------------------------------------------------------------------------
+-- ENVIRONMENTS & SEASONS  (Spec §20/§36/§38 environments, seasons detail)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS environments (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,   -- 'professional' | 'suburban' | 'rural'
+    environment_class TEXT NOT NULL CHECK (environment_class IN ('professional','suburban','rural')),
+    surround_trees REAL NOT NULL DEFAULT 0.0 CHECK (surround_trees BETWEEN 0.0 AND 1.0),
+    crowd_model TEXT NOT NULL CHECK (crowd_model IN ('mass_segments','individuals')),
+    pitch_id    INTEGER REFERENCES pitches(id)
+);
+
+CREATE TABLE IF NOT EXISTS weather_states (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,   -- 'clear','overcast','rain','heavy rain','evening','night'
+    wetness     REAL    NOT NULL CHECK (wetness BETWEEN 0.0 AND 1.0),
+    wind_x      REAL    NOT NULL DEFAULT 0.0,
+    wind_y      REAL    NOT NULL DEFAULT 0.0
+);
+
+-- ---------------------------------------------------------------------------
 -- SIMULATION LAB  (Spec §46 simulation test lab, §47 large-scale simulation)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS sim_scenarios (
@@ -269,6 +289,19 @@ INSERT OR IGNORE INTO teams (name, short_code, primary_color, secondary_color) V
     ('Kaizer Chiefs', 'KC', '#f2c500', '#000000'),
     ('Orlando Pirates', 'OP', '#000000', '#ffffff'),
     ('Mamelodi Sundowns', 'MS', '#fdb913', '#0072ce');
+
+INSERT OR IGNORE INTO environments (name, environment_class, surround_trees, crowd_model) VALUES
+    ('professional_stadium', 'professional', 0.08, 'mass_segments'),
+    ('suburban_ground',      'suburban',     0.55, 'individuals'),
+    ('rural_village',        'rural',        1.00, 'individuals');
+
+INSERT OR IGNORE INTO weather_states (name, wetness, wind_x, wind_y) VALUES
+    ('clear',      0.00, 0.0, 0.0),
+    ('overcast',   0.00, 0.0, 0.0),
+    ('rain',       0.60, 0.0, 0.0),
+    ('heavy rain', 1.00, 0.0, 0.0),
+    ('evening',    0.00, 0.0, 0.0),
+    ('night',      0.00, 0.0, 0.0);
 
 INSERT OR IGNORE INTO sim_scenarios (name, seed, participants, phase, description) VALUES
     ('2v1 attack',          1,  3, 'attacking', 'Two attackers vs one defender'),

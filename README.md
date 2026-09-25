@@ -105,6 +105,12 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 | `test_pitch.py` | Laws-of-the-Game pitch geometry + surface data-drivenness |
 | `test_lab.py` | deterministic simulation-lab runner + fixtures + batch statistics |
 | `test_database_followups.py` | career foundation: 11-slot formations, squads, revalidation |
+| `test_seasons.py` | seasons & physical foliage: autumn village, leaf litter affects ball roll |
+| `test_time_of_day.py` | accelerated cinematic sunset→night + floodlights + colour ramp |
+| `test_pitch_contact.py` | pitch deformation (divots) + player-player/ball contact physics |
+| `test_crowd_detail.py` | layered crowds: stadium segments vs community vendors/drummers/kids |
+| `test_rendering.py` | quality tiers + ray-tracing (Ultra) + simulation-independence |
+| `test_ai_detail.py` | AI perception/decision/personality/phase-behaviour detail contracts |
 | `test_player.py` | PLAYER-LOC-001..005 + identity divergence |
 | `test_engine_gate.py` | E-001..E-007 engine-selection gate |
 | `test_performance.py` | explicit budgets, micro-benchmarks, cache bounds |

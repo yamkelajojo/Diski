@@ -104,11 +104,49 @@ def scenario_shot(seed: int, distance_out: float = 22.5, speed: float = 22.0) ->
 # ---------------------------------------------------------------------------
 # Runner
 # ---------------------------------------------------------------------------
+def _scenario_clearance(seed: int, backspin: float = 15.0) -> dict:
+    """Long keeper clearance; reports carry distance / hang time / apex."""
+    rng = random.Random(seed)
+    ang = math.radians(42.0 + rng.uniform(-2.0, 2.0))
+    speed = 27.0
+    b = BallState(
+        Vec3(0.0, 0.0, BALL_RADIUS),
+        Vec3(speed * math.cos(ang), 0.0, speed * math.sin(ang)),
+        Vec3(0.0, -backspin, 0.0),
+    )
+    t = 0.0
+    apex = 0.0
+    while t < 25.0:
+        b = b.integrate(DT)
+        t += DT
+        apex = max(apex, b.pos.z)
+        if b.pos.z <= BALL_RADIUS and t > 1.0:
+            break
+    return {"carry_m": b.pos.x, "hang_time_s": t, "apex_m": apex}
+
+
+def _scenario_rebound(seed: int, incoming_speed: float = 20.0) -> dict:
+    """Rebounded save/parry: ball strikes an assumed goalmouth surface and
+    rebounds; reports returned speed (post = inelastic but physical)."""
+    rng = random.Random(seed)
+    v_in = Vec3(incoming_speed, rng.uniform(-3, 3), rng.uniform(-2, 2))
+    n = Vec3(-1.0, 0.0, 0.0)  # goal-line normal
+    restitution = 0.5
+    vn = v_in.dot(n)
+    if vn >= 0.0:
+        return {"rebound_speed": v_in.length(), "contact": False}
+    v_out = v_in - (1.0 + restitution) * vn * n
+    return {"rebound_speed": v_out.length(), "contact": True,
+            "tangential_preserved": math.isclose(v_out.y, v_in.y, abs_tol=1e-6)}
+
+
 SCENARIO_REGISTRY = {
     "penalty": scenario_penalty,
     "ground_pass": scenario_ground_pass,
     "corner": scenario_corner,
     "shot": scenario_shot,
+    "clearance": _scenario_clearance,
+    "rebound": _scenario_rebound,
 }
 
 

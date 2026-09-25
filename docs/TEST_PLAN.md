@@ -99,6 +99,20 @@
 | Simulation lab runner | seeded scenario runner + fixtures + batch statistics | `test_lab.py` | ✅ |
 | Career foundation | 11-slot formations, squads, cross-team trigger | `test_database_followups.py` | ✅ |
 
+### 4.2c Environment & presentation detail (added in user-detail pass)
+
+| Concern | Acceptance | Test(s) | Status |
+|---|---|---|---|
+| Seasons & foliage | autumn village: falling leaves; rural > suburban > pro | `test_seasons.py` | ✅ |
+| Physical leaf litter | litter reduces grip; wet leaves slicker; ball disperses litter | `test_seasons.py` | ✅ |
+| Time-of-day | accelerated sunset→night; floodlights fade in; colour ramp | `test_time_of_day.py` | ✅ |
+| Pitch deformation | slides/foot/ball leave divots; deterministic; zoned | `test_pitch_contact.py` | ✅ |
+| Contact physics | player-player momentum conserved, no energy gain, no interpenetration | `test_pitch_contact.py` | ✅ |
+| Crowd detail | event-driven; segment latency; vendors/drummers/kids per location | `test_crowd_detail.py` | ✅ |
+| Rendering tiers | 4 tiers; hardware RT Ultra-only; sim identical across tiers | `test_rendering.py` | ✅ |
+| AI behavioural detail | perception regions, utility+reason, identity divergence, phase probes | `test_ai_detail.py` | ✅ (contracts) |
+| More scenarios | clearance + rebound added to lab registry & fixtures | `test_lab.py`, `tests/fixtures/` | ✅ |
+
 ### 4.3 Player locomotion & identity
 
 | Requirement | Acceptance | Test(s) | Status |
